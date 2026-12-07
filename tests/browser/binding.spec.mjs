@@ -179,3 +179,15 @@ test('native tree search announces empty results and restores keyboard entry int
   await page.evaluate(()=>tree.destroy());await expect(search).not.toHaveAttribute('aria-controls');await expect(status).toBeHidden()
   await search.fill('Apple');await expect(root.locator('[role="treeitem"]')).toHaveCount(0)
 })
+
+test('native navigation glyphs use stable outline geometry and remain decorative',async({page})=>{
+  const tree=page.locator('#tree'),branch=tree.getByRole('treeitem',{name:'Parent',exact:true})
+  const folder=branch.locator('.palm-ui-tree__icon svg')
+  await expect(folder).toHaveAttribute('aria-hidden','true')
+  await expect(folder.locator('path')).toHaveAttribute('d','M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2')
+  await branch.locator('.palm-ui-tree__expander').click()
+  await expect(folder.locator('path')).toHaveAttribute('d','M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2')
+  const gap=page.locator('#pagination .palm-ui-pagination__gap svg')
+  await expect(gap.first()).toHaveAttribute('aria-hidden','true')
+  await expect(gap.first().locator('path')).toHaveCount(3)
+})

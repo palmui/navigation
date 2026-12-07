@@ -1,6 +1,7 @@
 import { filterTree, selectableLeaves, visibleTreeRows, type TreeNode, type TreeRow } from './tree.js'
 import { createTreeLoader, type TreeLoadChildren } from './tree-loader.js'
 import { treeOffsets, treeIndexAt, treeWindowIndices } from './tree-window.js'
+import { createNavigationGlyph } from './glyphs.js'
 export type TreeSelectionMode='none'|'single'|'multiple'|'check'
 export interface TreeViewOptions{
   readonly nodes:readonly TreeNode[];readonly label?:string;readonly selectionMode?:TreeSelectionMode
@@ -94,12 +95,6 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     }
     scheduleLoads()
   }
-  function icon(paths:readonly string[],size:number){
-    const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg')
-    for(const [name,value] of Object.entries({width:String(size),height:String(size),viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(name,value)
-    for(const data of paths){const path=doc.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',data);svg.append(path)}
-    return svg
-  }
   function createRow(row:TreeRow):HTMLElement{
   const item=doc.createElement('div');item.className='palm-ui-tree__item';item.setAttribute('role','presentation')
   const control=doc.createElement('div');control.className='palm-ui-tree__row';control.setAttribute('role','treeitem');control.dataset.treeKey=row.node.id;control.style.setProperty('--palm-ui-tree-depth',String(row.level-1))
@@ -112,10 +107,10 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   if(loadState==='loading')control.setAttribute('aria-busy','true')
   if(mode==='single'||mode==='multiple')control.setAttribute('aria-selected',String(selected.has(row.node.id)))
   if(mode==='check')control.setAttribute('aria-checked',checkedState(row.node))
-  const expander=doc.createElement('span');expander.className=row.branch?'palm-ui-tree__expander':'palm-ui-tree__expander-placeholder';expander.setAttribute('aria-hidden','true');if(row.branch)expander.append(icon(['M9 6l6 6 -6 6'],16));control.append(expander)
-  if(mode==='check'){const box=doc.createElement('span');box.className='palm-ui-tree__check';box.setAttribute('aria-hidden','true');const state=checkedState(row.node);if(state!=='false')box.append(icon([state==='true'?'M5 12l4 4L19 6':'M5 12h14'],14));control.append(box)}
+  const expander=doc.createElement('span');expander.className=row.branch?'palm-ui-tree__expander':'palm-ui-tree__expander-placeholder';expander.setAttribute('aria-hidden','true');if(row.branch)expander.append(createNavigationGlyph(doc,'chevron-right',16));control.append(expander)
+  if(mode==='check'){const box=doc.createElement('span');box.className='palm-ui-tree__check';box.setAttribute('aria-hidden','true');const state=checkedState(row.node);if(state!=='false')box.append(createNavigationGlyph(doc,state==='true'?'check':'minus',14));control.append(box)}
   const decoration=doc.createElement('span');decoration.className='palm-ui-tree__icon';decoration.setAttribute('aria-hidden','true')
-  decoration.append(icon(row.branch?(row.expanded?['M3 19V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2','M3 19l3-9h16l-3 9z']:['M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z']):['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6'],18))
+  decoration.append(createNavigationGlyph(doc,row.branch?(row.expanded?'folder-open':'folder'):'file',18))
   control.append(decoration)
   const text=doc.createElement('span');text.className='palm-ui-tree__text';const title=doc.createElement('span');title.textContent=row.node.label;text.append(title)
   if(row.node.description){const description=doc.createElement('span');description.className='palm-ui-tree__description';description.textContent=row.node.description;text.append(description)}

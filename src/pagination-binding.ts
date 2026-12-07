@@ -1,5 +1,6 @@
 import { clampPage, pageCount, paginationItems, pageKey, type PageItem } from './pagination.js'
 import { createPaginationDigits } from './pagination-digits.js'
+import { createNavigationGlyph } from './glyphs.js'
 export interface PaginationOptions {
   readonly total:number;readonly page?:number;readonly disabled?:boolean
   readonly variant?:'numbered'|'compact';readonly showPrevious?:boolean;readonly showNext?:boolean;readonly animated?:boolean
@@ -29,17 +30,12 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   const motion=createPaginationDigits(digits)
   const items=new Map<PageItem,HTMLElement>()
   let previous:HTMLElement|undefined,next:HTMLElement|undefined
-  function icon(path:string){
-    const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg')
-    for(const [name,value] of Object.entries({width:'16',height:'16',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(name,value)
-    const shape=doc.createElementNS(svg.namespaceURI,'path');shape.setAttribute('d',path);svg.append(shape);return svg
-  }
   function control(old:HTMLElement|undefined,target:number,cls:string,label:string,text:string,unavailable:boolean,direction?:'previous'|'next'){
     const tag=options.hrefForPage&&!unavailable?'a':'button'
     let element=old
     if(!element||element.tagName.toLowerCase()!==tag){
       element=make(tag,'palm-ui-button palm-ui-button--ghost palm-ui-pagination__control '+cls)
-      if(direction)element.append(icon(direction==='previous'?'M15 6l-6 6 6 6':'M9 6l6 6 -6 6'))
+      if(direction)element.append(createNavigationGlyph(doc,direction==='previous'?'chevron-left':'chevron-right',16))
       element.append(make('span','',text))
       if(old)old.replaceWith(element)
     }
@@ -83,7 +79,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
           if(key===page)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current')
           if(node.parentElement!==li)li.append(node)
         }else if(!li.firstChild){
-          li.setAttribute('aria-hidden','true');li.append(make('span','palm-ui-pagination__gap','…'))
+          li.setAttribute('aria-hidden','true');const gap=make('span','palm-ui-pagination__gap');gap.append(createNavigationGlyph(doc,'dots',16));li.append(gap)
         }
       }
       syncChildren(list,[indicator,...pages.map(key=>items.get(key)!)])
