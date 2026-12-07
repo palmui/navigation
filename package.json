@@ -78,6 +78,11 @@
       "types": "./dist/tree-window.d.ts",
       "import": "./dist/tree-window.js",
       "default": "./dist/tree-window.js"
+    },
+    "./responsive-menu": {
+      "types": "./dist/responsive-menu.d.ts",
+      "import": "./dist/responsive-menu.js",
+      "default": "./dist/responsive-menu.js"
     }
   },
   "sideEffects": [
@@ -103,6 +108,7 @@
     "vite": "8.3.6"
   },
   "dependencies": {
-    "@palmui/popover": "^0.1.0"
+    "@palmui/popover": "^0.1.0",
+    "@palmui/modal": "^0.1.0"
   }
 }
