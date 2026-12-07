@@ -74,3 +74,9 @@
 @media (pointer: coarse) { .palm-ui-nav-menu__trigger, .palm-ui-nav-entry { min-block-size: var(--palm-control-height); } }
 @media (prefers-reduced-motion: reduce) { .palm-ui-nav-menu *, .palm-ui-nav-popover { transition: none !important; } }
 @media (forced-colors: active) { .palm-ui-nav-menu__indicator { background: Highlight !important; forced-color-adjust: none; } .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__trigger[data-active] { color: HighlightText; background: transparent; forced-color-adjust: none; } .palm-ui-nav-entry:disabled { color: GrayText; } }
+
+/* Native bindings may render one panel per trigger. */
+.palm-ui-nav-menu .palm-ui-nav-popover[hidden] { display: none; }
+.palm-ui-nav-menu[data-native-inline] .palm-ui-nav-menu__list { display: grid; inline-size: 100%; }
+.palm-ui-nav-menu[data-native-inline] .palm-ui-nav-popover { position: static; inline-size: 100%; max-inline-size: 100%; }
+.palm-ui-nav-menu[data-native-inline] .palm-ui-nav-content { inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; }

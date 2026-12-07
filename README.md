@@ -16,3 +16,5 @@ Run `npm test`. Source: palmui/palmui.github.io@cba3db0224656edaecef0737e84bd1f5
 - `mountTreeView(root, {nodes,selectionMode,expanded,onActivate})`: static tree data, expansion, filtering and single/multiple/check selection. Dynamic loading, virtualization and custom icon/row rendering are not part of this binding.
 
 Programmatic setters are silent. Destroy releases event listeners and observers; pagination and tree remove their generated children. Use the existing Palm CSS classes and accessible labels. Run `npm test` and `npm run test:browser`.
+
+`mountNavMenu(root, [{value,trigger,panel?,content?}], options)` enhances existing website navigation. Each disclosure trigger is a button with its own identified panel and inner content. It shares popup geometry with @palmui/popover, supports pointer delays, keyboard focus, outside dismissal and an inline mode for responsive layouts. Use `data-nav-value` on selectable entries and `data-close-on-select="false"` to retain the panel. Native links are not intercepted. The application chooses when to call `setMode('inline')` and owns any mobile drawer, icons and custom animated indicator.

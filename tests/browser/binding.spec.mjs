@@ -23,3 +23,14 @@ test('tree supports expansion, check state, disabled rows, search and cleanup',a
   await page.evaluate(()=>tree.setQuery('apple'));await expect(apple).toBeVisible();await expect(root.getByRole('treeitem',{name:'Other'})).toHaveCount(0)
   await page.evaluate(()=>tree.destroy());await expect(root.getByRole('treeitem')).toHaveCount(0)
 })
+
+test('native nav menu positions popovers, switches panels, restores focus and supports inline mode',async({page})=>{
+  const products=page.locator('#products'),docs=page.locator('#docs'),panel=page.locator('#products-panel')
+  await products.focus();await page.keyboard.press('ArrowDown');await expect(panel).toBeVisible();await expect(page.getByRole('button',{name:'First product'})).toBeFocused()
+  await page.keyboard.press('Escape');await expect(products).toBeFocused();await expect(panel).toBeHidden()
+  await docs.focus();await page.keyboard.press('ArrowDown');await expect(page.locator('#docs-panel')).toBeVisible()
+  await page.locator('#outside').click();await expect(page.locator('#docs-panel')).toBeHidden()
+  await page.evaluate(()=>{menu.setMode('inline');menu.setOpen('products')});await expect(panel).toBeVisible()
+  await expect(products).toHaveAttribute('aria-expanded','true')
+  await page.evaluate(()=>menu.destroy());await expect(panel).toBeHidden();await products.click();await expect(panel).toBeHidden()
+})

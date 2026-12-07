@@ -63,6 +63,11 @@
       "types": "./dist/tree-binding.d.ts",
       "import": "./dist/tree-binding.js",
       "default": "./dist/tree-binding.js"
+    },
+    "./menu-binding": {
+      "types": "./dist/menu-binding.d.ts",
+      "import": "./dist/menu-binding.js",
+      "default": "./dist/menu-binding.js"
     }
   },
   "sideEffects": [
@@ -86,5 +91,8 @@
     "typescript": "5.9.3",
     "@playwright/test": "1.65.0",
     "vite": "8.3.6"
+  },
+  "dependencies": {
+    "@palmui/popover": "^0.1.0"
   }
 }
