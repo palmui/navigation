@@ -66,5 +66,5 @@ test('native virtual tree mounts a bounded window, reveals distant keyboard targ
   await page.keyboard.press('Home');await expect(first).toBeFocused()
   await page.evaluate(()=>virtualTree.setQuery('Row 999'))
   await expect(last).toBeFocused();await expect(root.getByRole('treeitem')).toHaveCount(1)
-  await page.evaluate(()=>virtualTree.destroy());await expect(root).not.toHaveAttribute('data-virtual');await expect(root.getByRole('treeitem')).toHaveCount(0)
+  await page.evaluate(()=>virtualTree.destroy());await expect(page.locator('#virtual-tree')).not.toHaveAttribute('data-virtual');await expect(page.locator('#virtual-tree [role="treeitem"]')).toHaveCount(0)
 })
