@@ -1,4 +1,4 @@
-import { measureIndicatorRect } from './indicator.js'
+import { measureIndicatorRect, revealHorizontalTarget } from './indicator.js'
 import { nextTab, tabStop } from './tabs.js'
 import { createContentMotion } from './content-motion.js'
 
@@ -23,12 +23,15 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
   let animating:HTMLElement|undefined
   const motion=createContentMotion(root,{onAnimating(active){if(active){animating=items.find(item=>item.value===value)?.panel;animating?.setAttribute('data-animating','')}else{animating?.removeAttribute('data-animating');animating=undefined}}})
   const indicator=tablist.querySelector<HTMLElement>('.palm-ui-tabs__indicator')
+  const viewport=tablist.parentElement?.classList.contains('palm-ui-tabs-scroll')?tablist.parentElement:tablist
   const view=root.ownerDocument.defaultView
   let frame:number|undefined
   const records=()=>items.map(x=>({...x,disabled:x.tab.matches(':disabled')}))
   function measure(){
-    frame=undefined;if(destroyed||!indicator)return
+    frame=undefined;if(destroyed)return
     const selected=items.find(item=>item.value===value)
+    if(selected)revealHorizontalTarget(viewport,selected.tab)
+    if(!indicator)return
     indicator.hidden=!selected
     if(!selected)return
     const rect=measureIndicatorRect(tablist,selected.tab)
@@ -74,7 +77,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     cleanup.push(()=>{item.tab.removeEventListener('click',click);item.tab.removeEventListener('keydown',key)})
   }
   const observer=view?.ResizeObserver?new view.ResizeObserver(schedule):undefined
-  observer?.observe(tablist);for(const {tab} of items)observer?.observe(tab)
+  observer?.observe(tablist);if(viewport!==tablist)observer?.observe(viewport);for(const {tab} of items)observer?.observe(tab)
   if(!observer)view?.addEventListener('resize',schedule)
   mountedLists.add(tablist);for(const {tab,panel} of items){mountedTabs.add(tab);mountedPanels.add(panel)}
   function destroy(){if(destroyed)return;destroyed=true;motion.destroy();mountedLists.delete(tablist);for(const {tab,panel} of items){mountedTabs.delete(tab);mountedPanels.delete(panel)}observer?.disconnect();view?.removeEventListener('resize',schedule);if(frame!==undefined)view?.cancelAnimationFrame(frame);for(const dispose of cleanup)dispose()}

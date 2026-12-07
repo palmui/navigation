@@ -226,3 +226,39 @@ test('modified native link clicks preserve navigation and do not select or close
   await expect(panel).toBeVisible()
   expect(await page.evaluate(()=>({value:menu.value,changes:selectionChanges,defaults:modifiedDefault}))).toEqual({value:'details',changes:[],defaults:[false,false]})
 })
+
+test('native tabs reveal the selected control on resize and selection in LTR and RTL',async({page})=>{
+  const viewport=page.locator('#tab-scroll'),last=page.locator('#tc'),first=page.locator('#ta')
+  const visible=async(tab)=>tab.evaluate(el=>{
+    const host=el.closest('.palm-ui-tabs-scroll'),a=host.getBoundingClientRect(),r=el.getBoundingClientRect()
+    const scale=a.width/host.offsetWidth,left=a.left+host.clientLeft*scale
+    return r.left>=left-1.1&&r.right<=left+host.clientWidth*scale+1.1
+  })
+  for(const direction of ['ltr','rtl']){
+    await page.evaluate(dir=>{
+      const root=document.getElementById('tabs')
+      root.dir=dir;root.style.width='600px'
+      tabs.setValue('c')
+    },direction)
+    await expect.poll(()=>visible(last)).toBe(true)
+    await page.evaluate(()=>{
+      const root=document.getElementById('tabs'),a=document.getElementById('ta'),c=document.getElementById('tc')
+      root.style.width=(Math.max(a.offsetWidth,c.offsetWidth)+8)+'px'
+    })
+    await expect.poll(()=>visible(last)).toBe(true)
+    await expect.poll(()=>viewport.evaluate(el=>Math.abs(el.scrollLeft))).toBeGreaterThan(1)
+    await page.evaluate(()=>tabs.setValue('a'))
+    await expect.poll(()=>visible(first)).toBe(true)
+    await expect.poll(()=>viewport.evaluate(el=>Math.abs(el.scrollLeft))).toBeLessThanOrEqual(1)
+    await first.focus();await page.keyboard.press('End')
+    await expect(last).toBeFocused();await expect.poll(()=>visible(last)).toBe(true)
+    await page.evaluate(()=>tabs.setValue('a'))
+  }
+  await page.evaluate(()=>{
+    tabs.destroy()
+    document.querySelector('#tablist .palm-ui-tabs__indicator').remove()
+    window.tabs=mountTabsFixture('a')
+    tabs.setValue('c')
+  })
+  await expect.poll(()=>visible(last)).toBe(true)
+})

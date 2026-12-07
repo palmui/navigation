@@ -40,3 +40,5 @@ TreeView accepts optional `searchInput` and `statusElement` outside the tree. Th
 TreeView and Pagination use the same Tabler Icons v3.51.0 outline paths as the Vue adapter, without a runtime icon dependency. See the included `THIRD_PARTY_NOTICES.md`.
 
 Responsive NavMenu switches at a strict fractional border-box breakpoint (width < breakpoint), matching Vue; a zero-width hidden host is not measured. Moving back to desktop preserves the content's original sibling position. Modified clicks on native links remain browser navigation gestures and do not change the selected value or close the current menu. Inline close restores toggle focus only if the close is still current.
+
+Tabs with a `.palm-ui-tabs-scroll` wrapper reveal the active tab when the selected value or viewport size changes, independently of whether an indicator is present. `revealHorizontalTarget` uses physical geometry and a relative horizontal scroll delta for both LTR and RTL, without scrolling ancestors or animating against the user's active layout. Native and framework adapters can share this utility through `@palmui/navigation` or `@palmui/navigation/indicator`.
