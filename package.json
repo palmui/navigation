@@ -93,6 +93,11 @@
       "types": "./dist/content-motion.d.ts",
       "import": "./dist/content-motion.js",
       "default": "./dist/content-motion.js"
+    },
+    "./pagination-digits": {
+      "types": "./dist/pagination-digits.d.ts",
+      "import": "./dist/pagination-digits.js",
+      "default": "./dist/pagination-digits.js"
     }
   },
   "sideEffects": [
