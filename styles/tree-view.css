@@ -20,14 +20,14 @@
   padding-block-end: var(--palm-space-1);
 }
 .palm-ui-tree__row, .palm-ui-tree__message {
-  margin-inline-start: min(calc(var(--palm-ui-tree-depth, 0) * var(--palm-ui-tree-indent)), 32%);
+  margin-inline-start: min(calc(var(--palm-ui-tree-depth, 0) * var(--palm-ui-tree-indent, var(--palm-space-5))), 32%);
 }
 .palm-ui-tree__row {
   display: flex;
   align-items: center;
   gap: var(--palm-space-2);
   min-inline-size: 0;
-  min-block-size: var(--palm-ui-tree-row-height);
+  min-block-size: var(--palm-ui-tree-row-height, var(--palm-control-height));
   border-radius: var(--palm-radius-control);
   padding-inline: var(--palm-space-1) var(--palm-space-2);
   cursor: pointer;
@@ -48,7 +48,7 @@
   flex: none;
   place-items: center;
   inline-size: var(--palm-space-6);
-  min-block-size: var(--palm-ui-tree-row-height);
+  min-block-size: var(--palm-ui-tree-row-height, var(--palm-control-height));
   color: var(--palm-color-text-secondary);
 }
 .palm-ui-tree__expander > svg { transition: transform var(--palm-motion-duration-fast) var(--palm-motion-easing-standard); }
@@ -86,5 +86,3 @@
   .palm-ui-tree__row[aria-disabled="true"] { color: GrayText; }
 }
 
-/* Native and framework adapters share the variable-height window. */
-.palm-ui-tree__list { --palm-ui-tree-row-height: var(--palm-control-height); --palm-ui-tree-indent: var(--palm-space-5); }
