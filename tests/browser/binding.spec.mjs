@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test'
+test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true')})
+test('tabs update ARIA and skip disabled with roving focus',async({page})=>{
+  const first=page.getByRole('tab',{name:'General'}),last=page.getByRole('tab',{name:'History'})
+  await expect(first).toHaveAttribute('aria-selected','true');await first.focus();await page.keyboard.press('ArrowRight');await expect(last).toBeFocused();await expect(last).toHaveAttribute('aria-selected','true');await expect(page.locator('#pa')).toBeHidden()
+  await page.evaluate(()=>tabs.setValue('a'));await page.getByRole('textbox',{name:'Name'}).focus();await page.evaluate(()=>tabs.setValue('c'));await expect(last).toBeFocused()
+  await page.evaluate(()=>tabs.destroy());await first.click();await expect(last).toHaveAttribute('aria-selected','true')
+})
+test('pagination clamps count and restores keyboard focus',async({page})=>{
+  const nav=page.locator('#pagination')
+  await expect(nav.getByRole('button',{name:'Page 4',exact:true})).toHaveAttribute('aria-current','page')
+  await nav.getByRole('button',{name:'Next',exact:true}).click()
+  await expect(nav.getByRole('button',{name:'Page 5',exact:true})).toHaveAttribute('aria-current','page')
+  await page.keyboard.press('End');await expect(nav.getByRole('button',{name:'Page 12',exact:true})).toHaveAttribute('aria-current','page')
+  await page.evaluate(()=>pagination.setTotal(0));await expect(nav.getByRole('button',{name:'Next'})).toBeDisabled()
+  await expect(nav.getByRole('status')).toHaveText('Page 0 of 0')
+})
+test('tree supports expansion, check state, disabled rows, search and cleanup',async({page})=>{
+  const root=page.getByRole('tree'),parent=root.getByRole('treeitem',{name:'Parent'}),apple=root.getByRole('treeitem',{name:'Apple'})
+  await expect(parent).toHaveAttribute('aria-expanded','true');await parent.focus();await page.keyboard.press('ArrowDown');await expect(apple).toBeFocused()
+  await page.keyboard.press('Space');await expect(parent).toHaveAttribute('aria-checked','true');await expect(apple).toHaveAttribute('aria-checked','true')
+  await page.keyboard.press('ArrowLeft');await expect(parent).toBeFocused();await page.keyboard.press('ArrowLeft');await expect(apple).toHaveCount(0)
+  await page.evaluate(()=>tree.setQuery('apple'));await expect(apple).toBeVisible();await expect(root.getByRole('treeitem',{name:'Other'})).toHaveCount(0)
+  await page.evaluate(()=>tree.destroy());await expect(root.getByRole('treeitem')).toHaveCount(0)
+})

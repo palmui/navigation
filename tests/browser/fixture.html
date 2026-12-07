@@ -1,0 +1,13 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><meta charset="utf-8"><title>Navigation contracts</title><body>
+<div id="tabs" class="tabs-root"><div id="tablist" class="palm-ui-tabs" data-variant="pill" aria-label="Settings"><span class="palm-ui-tabs__indicator"></span><button id="ta" class="palm-ui-tab">General</button><button id="tb" class="palm-ui-tab" disabled>Security</button><button id="tc" class="palm-ui-tab">History</button></div><div id="pa" class="palm-ui-tabpanel"><input aria-label="Name"></div><div id="pb" class="palm-ui-tabpanel">Security panel</div><div id="pc" class="palm-ui-tabpanel">History panel</div></div>
+<nav id="pagination"></nav><div id="tree"></div>
+<script type="module">
+import '@palmui/tokens/palm.css'
+import '../../styles/index.css'
+import {mountTabs,mountPagination,mountTreeView} from '../../dist/index.js'
+const el=id=>document.getElementById(id)
+window.tabs=mountTabs(el('tabs'),el('tablist'),['a','b','c'].map(value=>({value,tab:el('t'+value),panel:el('p'+value)})))
+window.pagination=mountPagination(el('pagination'),{total:12,page:4})
+window.tree=mountTreeView(el('tree'),{nodes:[{id:'p',label:'Parent',children:[{id:'a',label:'Apple'},{id:'b',label:'Banana',disabled:true}]},{id:'o',label:'Other'}],expanded:['p'],selectionMode:'check'})
+document.body.dataset.ready='true'
+</script></body></html>

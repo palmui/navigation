@@ -48,7 +48,22 @@
     "./nav-menu.css": "./styles/nav-menu.css",
     "./top-menu.css": "./styles/top-menu.css",
     "./pagination.css": "./styles/pagination.css",
-    "./tree-view.css": "./styles/tree-view.css"
+    "./tree-view.css": "./styles/tree-view.css",
+    "./tabs-binding": {
+      "types": "./dist/tabs-binding.d.ts",
+      "import": "./dist/tabs-binding.js",
+      "default": "./dist/tabs-binding.js"
+    },
+    "./pagination-binding": {
+      "types": "./dist/pagination-binding.d.ts",
+      "import": "./dist/pagination-binding.js",
+      "default": "./dist/pagination-binding.js"
+    },
+    "./tree-binding": {
+      "types": "./dist/tree-binding.d.ts",
+      "import": "./dist/tree-binding.js",
+      "default": "./dist/tree-binding.js"
+    }
   },
   "sideEffects": [
     "**/*.css"
@@ -63,9 +78,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:browser": "playwright test",
+    "serve": "vite --host 127.0.0.1 --port 5174 --strictPort"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@playwright/test": "1.65.0",
+    "vite": "8.3.6"
   }
 }
