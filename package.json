@@ -88,6 +88,11 @@
       "types": "./dist/indicator.d.ts",
       "import": "./dist/indicator.js",
       "default": "./dist/indicator.js"
+    },
+    "./content-motion": {
+      "types": "./dist/content-motion.d.ts",
+      "import": "./dist/content-motion.js",
+      "default": "./dist/content-motion.js"
     }
   },
   "sideEffects": [
