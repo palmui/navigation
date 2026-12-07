@@ -68,6 +68,11 @@
       "types": "./dist/menu-binding.d.ts",
       "import": "./dist/menu-binding.js",
       "default": "./dist/menu-binding.js"
+    },
+    "./tree-loader": {
+      "types": "./dist/tree-loader.d.ts",
+      "import": "./dist/tree-loader.js",
+      "default": "./dist/tree-loader.js"
     }
   },
   "sideEffects": [

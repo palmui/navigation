@@ -1,6 +1,6 @@
 # @palmui/navigation
 
-Framework-independent navigation algorithms for tabs, pagination, tree view and navigation menus. Breadcrumb and primitive styles remain in @palmui/styles. Import `@palmui/navigation/styles.css` after Palm tokens and primitive styles, or select individual CSS exports. The CSS is migrated unchanged from the public gallery (including legacy top-menu). Native bindings now support existing tab markup and generated pagination and static tree markup. Async tree loading, virtualization, and Vue slot rendering remain adapter responsibilities.
+Framework-independent navigation algorithms for tabs, pagination, tree view and navigation menus. Breadcrumb and primitive styles remain in @palmui/styles. Import `@palmui/navigation/styles.css` after Palm tokens and primitive styles, or select individual CSS exports. The CSS is migrated unchanged from the public gallery (including legacy top-menu). Native bindings now support existing tab markup and generated pagination and tree markup with lazy loading. Virtualization and Vue slot rendering remain separate concerns.
 
 ```ts
 import { paginationItems, nextTab, visibleTreeRows } from '@palmui/navigation'
@@ -13,8 +13,10 @@ Run `npm test`. Source: palmui/palmui.github.io@cba3db0224656edaecef0737e84bd1f5
 
 - `mountTabs(root, tablist, [{value,tab,panel}], options)`: existing tab buttons and panels must have unique IDs. Supports selection, keyboard navigation, focus restoration and an optional Palm indicator.
 - `mountPagination(root, {total,page,hrefForPage,onChange})`: owns generated pagination controls. Links use native navigation; update the page from routing state. Button mode supports keyboard navigation.
-- `mountTreeView(root, {nodes,selectionMode,expanded,onActivate})`: static tree data, expansion, filtering and single/multiple/check selection. Dynamic loading, virtualization and custom icon/row rendering are not part of this binding.
+- `mountTreeView(root, {nodes,selectionMode,expanded,onActivate})`: tree data, expansion, filtering and single/multiple/check selection. Optional `loadChildren(node, { signal })` loads branches with `hasChildren` once, validates global IDs, supports retries and aborts pending loads on destroy. Filtering searches loaded nodes only. Virtualization and custom icon/row rendering are not part of this binding.
 
 Programmatic setters are silent. Destroy releases event listeners and observers; pagination and tree remove their generated children. Use the existing Palm CSS classes and accessible labels. Run `npm test` and `npm run test:browser`.
 
 `mountNavMenu(root, [{value,trigger,panel?,content?}], options)` enhances existing website navigation. Each disclosure trigger is a button with its own identified panel and inner content. It shares popup geometry with @palmui/popover, supports pointer delays, keyboard focus, outside dismissal and an inline mode for responsive layouts. Use `data-nav-value` on selectable entries and `data-close-on-select="false"` to retain the panel. Native links are not intercepted. The application chooses when to call `setMode('inline')` and owns any mobile drawer, icons and custom animated indicator.
+
+The generic `createTreeLoader` API can also be reused by framework adapters. Its async callbacks publish loading/loaded/error state; a rejected or invalid load is retryable, and successfully loaded children are cached for the binding lifetime.

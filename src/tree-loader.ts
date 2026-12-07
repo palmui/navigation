@@ -1,0 +1,82 @@
+import type { TreeNode } from './tree.js'
+
+export interface TreeLoadContext { readonly signal: AbortSignal }
+export type TreeLoadChildren<T extends TreeNode = TreeNode> = (node: T, context: TreeLoadContext) => Promise<readonly T[]>
+export type TreeLoadState = 'idle' | 'loading' | 'loaded' | 'error'
+export interface TreeLoaderOptions<T extends TreeNode> {
+  readonly nodes: readonly T[]
+  readonly children: (node: T) => readonly T[] | undefined
+  readonly loadChildren?: TreeLoadChildren<T> | undefined
+  readonly onChange?: ((node: T, state: TreeLoadState) => void) | undefined
+  readonly onError?: ((node: T, error: unknown) => void) | undefined
+}
+/** Owns loaded children, globally unique node IDs and cancellation. The renderer owns expansion. */
+export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<T>) {
+  const known = new Map<string, T>()
+  const loaded = new Map<string, readonly T[]>()
+  const pending = new Map<string, AbortController>()
+  const failed = new Set<string>()
+  let destroyed = false
+
+  // Validate a complete batch before making any ID visible. Iterative traversal
+  // also rejects repeated references and cycles, without recursing into malformed data.
+  function validate(nodes: readonly T[]): Map<string, T> {
+    if (!Array.isArray(nodes)) throw new TypeError('Tree children must be an array')
+    const batch = new Map<string, T>(), stack = [...nodes].reverse()
+    while (stack.length) {
+      const node = stack.pop()!
+      if (!node || typeof node.id !== 'string' || typeof node.label !== 'string' || known.has(node.id) || batch.has(node.id)) throw new TypeError('Invalid or duplicate tree node ID')
+      batch.set(node.id, node)
+      const children = options.children(node)
+      if (children !== undefined) {
+        if (!Array.isArray(children)) throw new TypeError('Tree children must be an array')
+        for (let i=children.length-1;i>=0;i--) stack.push(children[i]!)
+      }
+    }
+    return batch
+  }
+  for (const [id,node] of validate(options.nodes)) known.set(id,node)
+
+  function children(node: T): readonly T[] | undefined {
+    return options.children(node) ?? loaded.get(node.id)
+  }
+  function state(node: T): TreeLoadState {
+    return pending.has(node.id) ? 'loading' : failed.has(node.id) ? 'error' : children(node) !== undefined ? 'loaded' : 'idle'
+  }
+  async function load(node: T): Promise<boolean> {
+    if (destroyed || known.get(node.id) !== node || node.disabled || !node.hasChildren || children(node) !== undefined || pending.has(node.id) || !options.loadChildren) return false
+    const controller = new AbortController()
+    pending.set(node.id,controller);failed.delete(node.id)
+    const current = () => !destroyed && !controller.signal.aborted && pending.get(node.id) === controller
+    options.onChange?.(node,'loading')
+    if (!current()) return false
+    let result: readonly T[], batch: Map<string,T>
+    try {
+      result = await options.loadChildren(node,{signal:controller.signal})
+      if (!current()) return false
+      batch = validate(result)
+    } catch (error) {
+      if (!current()) return false
+      pending.delete(node.id);failed.add(node.id)
+      options.onChange?.(node,'error')
+      if (!destroyed) options.onError?.(node,error)
+      return false
+    }
+    pending.delete(node.id)
+    for (const [id,child] of batch) known.set(id,child)
+    loaded.set(node.id,[...result])
+    options.onChange?.(node,'loaded')
+    return true
+  }
+  return {
+    children,state,load,
+    has: (id:string) => known.has(id),
+    get: (id:string) => known.get(id),
+    destroy() {
+      if (destroyed) return
+      destroyed = true
+      for (const controller of pending.values()) controller.abort()
+      pending.clear();loaded.clear();failed.clear();known.clear()
+    },
+  }
+}
