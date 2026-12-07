@@ -9,29 +9,45 @@ export interface TreeViewOptions{
   readonly virtual?: { readonly height:number; readonly estimatedRowHeight?:number; readonly overscan?:number }
   readonly loadChildren?: TreeLoadChildren
   readonly loadingLabel?:string;readonly loadErrorLabel?:string;readonly retryLabel?:string
+  /** Optional caller-owned search input and live message, outside the tree role. */
+  readonly searchInput?:HTMLInputElement
+  readonly statusElement?:HTMLElement
+  readonly emptyLabel?:string;readonly noResultsLabel?:string
   readonly onLoadError?:(node:TreeNode,error:unknown)=>void
   readonly onActivate?:(node:TreeNode)=>void
 }
 /** Native tree renderer; loaded descendants are cached until destroy. */
 export interface TreeViewBinding{
-  readonly expanded:readonly string[];readonly selected:readonly string[];readonly checked:readonly string[]
+  readonly expanded:readonly string[];readonly selected:readonly string[];readonly checked:readonly string[];readonly visibleCount:number
   setExpanded(keys:readonly string[]):void;setSelected(keys:readonly string[]):void;setChecked(keys:readonly string[]):void;setQuery(query:string):void;retry(key:string):void;destroy():void
 }
+const mountedTrees=new WeakSet<HTMLElement>()
+const mountedSearch=new WeakSet<HTMLInputElement>()
+const mountedStatus=new WeakSet<HTMLElement>()
 export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeViewBinding{
   const doc=root.ownerDocument,nodes=options.nodes,mode=options.selectionMode??'single'
+  const search=options.searchInput,status=options.statusElement
+  if(mountedTrees.has(root)||search&&(search.ownerDocument!==doc||root.contains(search)||mountedSearch.has(search)||search.tagName!=='INPUT')||
+    status&&(status.ownerDocument!==doc||root.contains(status)||mountedStatus.has(status)||status.contains(root)||search&&status.contains(search)))throw new TypeError('Expected independent, unbound tree, search and status elements')
+  const searchControls=search?.getAttribute('aria-controls'),statusRole=status?.getAttribute('role'),statusHidden=status?.hidden,statusText=status?.textContent
+  const rootAttributes=new Map(['role','aria-label','aria-multiselectable'].map(name=>[name,root.getAttribute(name)]))
+  const hadListClass=root.classList.contains('palm-ui-tree__list')
   const loader=createTreeLoader<TreeNode>({
     nodes,children:node=>node.children,loadChildren:options.loadChildren,
     onChange(node,state){
+      let checkedChanged=false
       if(state==='loaded'){
         const wasChecked=mode==='check'&&checked.has(node.id)
         leaves=selectableLeaves(nodes,children)
         if(wasChecked&&children(node)?.length){
           checked.delete(node.id)
           for(const id of leaves.get(node.id)??[])checked.add(id)
-          options.onCheckedChange?.([...checked])
+          checkedChanged=true
         }
       }
+      const ticket=checkedChanged?++revision:revision
       render()
+      if(checkedChanged&&!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])
     },
     onError(node,error){options.onLoadError?.(node,error)},
   })
@@ -39,7 +55,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let leaves=selectableLeaves(nodes,children)
   const keys=(list:readonly string[])=>new Set(list.filter(key=>loader.has(key)))
   let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
-  let query='',focused:string|undefined,destroyed=false,rows:TreeRow[]=[]
+  let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,rows:TreeRow[]=[]
   const elements=new Map<string,HTMLElement>(),wrappers=new Map<string,HTMLElement>()
   const virtual=options.virtual&&Number.isFinite(options.virtual.height)&&options.virtual.height>0?options.virtual:undefined
   const estimate=virtual?.estimatedRowHeight&&Number.isFinite(virtual.estimatedRowHeight)&&virtual.estimatedRowHeight>0?virtual.estimatedRowHeight:56
@@ -53,7 +69,9 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let loadScheduled=false
   const window=doc.createElement('div');window.className='palm-ui-tree__window';window.setAttribute('role','presentation');root.append(window)
   root.classList.add('palm-ui-tree__list');root.setAttribute('role','tree');root.setAttribute('aria-label',options.label??'Tree')
-  if(mode==='multiple'||mode==='check')root.setAttribute('aria-multiselectable','true')
+  if(mode==='multiple'||mode==='check')root.setAttribute('aria-multiselectable','true');else root.removeAttribute('aria-multiselectable')
+  if(search&&root.id)search.setAttribute('aria-controls',root.id)
+  if(status)status.setAttribute('role','status')
   function checkedState(node:TreeNode){const group=leaves.get(node.id)??[];const count=group.filter(id=>checked.has(id)).length;return count>0?(count===group.length?'true':'mixed'):'false'}
   function enabled(){return rows.filter(row=>!row.node.disabled)}
   function render(){
@@ -69,9 +87,10 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       updateOffsets()
     }
     renderWindow(true)
+    if(status){const message=rows.length?'':query?(options.noResultsLabel??'No matching items'):(options.emptyLabel??'No items');status.hidden=rows.length>0;if(status.textContent!==message)status.textContent=message}
     if(hadFocus){
       const retry=retryFocus===undefined?undefined:[...window.querySelectorAll<HTMLButtonElement>('[data-tree-retry]')].find(el=>el.dataset.treeRetry===retryFocus)
-      if(retry)retry.focus({preventScroll:true});else focus(focused,false)
+      if(retry)retry.focus({preventScroll:true});else if(focused!==undefined)focus(focused,false);else search?.focus({preventScroll:true})
     }
     scheduleLoads()
   }
@@ -195,15 +214,15 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     element.focus({preventScroll:true})
     if(reveal&&!virtual)element.scrollIntoView({block:'nearest',inline:'nearest'})
   }
-  function expand(row:TreeRow,open:boolean){if(query||!row.branch||row.node.disabled)return;if(open)expanded.add(row.node.id);else expanded.delete(row.node.id);render();options.onExpandedChange?.([...expanded])}
+  function expand(row:TreeRow,open:boolean){if(destroyed||query||!row.branch||row.node.disabled||expanded.has(row.node.id)===open)return;if(open)expanded.add(row.node.id);else expanded.delete(row.node.id);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onExpandedChange?.([...expanded])}
   function select(row:TreeRow){
-    const key=row.node.id;if(row.node.disabled)return
-    if(mode==='check'){const group=leaves.get(key)??[],remove=checkedState(row.node)==='true';for(const id of group){if(remove)checked.delete(id);else checked.add(id)}render();options.onCheckedChange?.([...checked])}
-    else if(mode!=='none'){if(mode==='single')selected=new Set([key]);else if(selected.has(key))selected.delete(key);else selected.add(key);render();options.onSelectedChange?.([...selected])}
+    const key=row.node.id;if(destroyed||row.node.disabled)return
+    if(mode==='check'){const group=leaves.get(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
+    else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
   }
   function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return virtual&&id!==undefined?rows[indices.get(id)??-1]:rows.find(row=>elements.get(row.node.id)===target)}
-  function activate(row:TreeRow){if(mode==='none'&&row.branch)expand(row,!row.expanded);else select(row);options.onActivate?.(row.node)}
-  function click(event:MouseEvent){const target=(event.target as Element|null)?.closest?.<HTMLElement>('[data-tree-retry]');if(target&&window.contains(target)){retry(target.dataset.treeRetry!);return}const row=rowFor(event);if(!row||row.node.disabled)return;focus(row.node.id);if((event.target as Element).closest('.palm-ui-tree__expander'))expand(row,!row.expanded);else activate(row)}
+  function activate(row:TreeRow){if(mode==='none'&&row.branch)expand(row,!row.expanded);else select(row);if(!destroyed)options.onActivate?.(row.node)}
+  function click(event:MouseEvent){if(destroyed||event.defaultPrevented)return;const target=(event.target as Element|null)?.closest?.<HTMLElement>('[data-tree-retry]');if(target&&window.contains(target)){retry(target.dataset.treeRetry!);return}const row=rowFor(event);if(!row||row.node.disabled)return;focus(row.node.id);if(destroyed)return;if((event.target as Element).closest('.palm-ui-tree__expander'))expand(row,!row.expanded);else activate(row)}
   function key(event:KeyboardEvent){
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return
     const row=rowFor(event);if(!row||row.node.disabled||event.target!==elements.get(row.node.id))return
@@ -222,11 +241,43 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     event.preventDefault()
   }
   function focusin(event:FocusEvent){const row=rowFor(event);const retry=(event.target as HTMLElement|null)?.dataset.treeRetry;const key=row&&!row.node.disabled?row.node.id:retry;if(key===undefined)return;focused=key;for(const [id,el] of elements)el.tabIndex=id===focused?0:-1}
-  if(virtual){
-    if(view?.ResizeObserver){observer=new view.ResizeObserver(measure);observer.observe(root)}
-    root.addEventListener('scroll',scheduleWindow,{passive:true})
-    if(!observer)view?.addEventListener('resize',scheduleWindow)
+  function setQuery(value:string){
+    if(destroyed)return
+    if(search&&search.value!==value)search.value=value
+    const next=value.trim().toLocaleLowerCase()
+    if(next===query)return
+    query=next;revision++;render()
   }
-  root.addEventListener('click',click);root.addEventListener('keydown',key);root.addEventListener('focusin',focusin);render()
-  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},setExpanded(value){if(!destroyed){expanded=keys(value);render()}},setSelected(value){if(!destroyed){selected=keys(value);render()}},setChecked(value){if(!destroyed){checked=keys(value);render()}},setQuery(value){if(!destroyed){query=value.trim().toLocaleLowerCase();render()}},retry,destroy(){if(destroyed)return;destroyed=true;loader.destroy();observer?.disconnect();if(frame!==undefined)view?.cancelAnimationFrame(frame);root.removeEventListener('scroll',scheduleWindow);view?.removeEventListener('resize',scheduleWindow);if(virtual){root.toggleAttribute('data-virtual',originalVirtual);root.style.maxBlockSize=originalMaxHeight}root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('focusin',focusin);window.remove();elements.clear();wrappers.clear();heights.clear()}}
+  function searchChanged(){if(search)setQuery(search.value)}
+  function searchKey(event:KeyboardEvent){
+    if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.key!=='ArrowDown'||focused===undefined)return
+    event.preventDefault();focus(focused)
+  }
+  function restoreAttribute(element:Element,name:string,value:string|null|undefined){if(value===null||value===undefined)element.removeAttribute(name);else element.setAttribute(name,value)}
+  function destroy(){
+    if(destroyed)return
+    destroyed=true;loader.destroy();observer?.disconnect()
+    if(frame!==undefined)view?.cancelAnimationFrame(frame)
+    root.removeEventListener('scroll',scheduleWindow);view?.removeEventListener('resize',scheduleWindow)
+    if(virtual){root.toggleAttribute('data-virtual',originalVirtual);root.style.maxBlockSize=originalMaxHeight}
+    root.removeEventListener('click',click);root.removeEventListener('keydown',key);root.removeEventListener('focusin',focusin)
+    search?.removeEventListener('input',searchChanged);search?.removeEventListener('keydown',searchKey)
+    if(search){restoreAttribute(search,'aria-controls',searchControls);mountedSearch.delete(search)}
+    if(status){restoreAttribute(status,'role',statusRole);status.hidden=statusHidden??false;status.textContent=statusText??null;mountedStatus.delete(status)}
+    for(const [name,value] of rootAttributes)restoreAttribute(root,name,value)
+    if(!hadListClass)root.classList.remove('palm-ui-tree__list')
+    window.remove();elements.clear();wrappers.clear();heights.clear();mountedTrees.delete(root)
+  }
+  mountedTrees.add(root);if(search)mountedSearch.add(search);if(status)mountedStatus.add(status)
+  try{
+    if(virtual){
+      if(view?.ResizeObserver){observer=new view.ResizeObserver(measure);observer.observe(root)}
+      root.addEventListener('scroll',scheduleWindow,{passive:true})
+      if(!observer)view?.addEventListener('resize',scheduleWindow)
+    }
+    root.addEventListener('click',click);root.addEventListener('keydown',key);root.addEventListener('focusin',focusin)
+    search?.addEventListener('input',searchChanged);search?.addEventListener('keydown',searchKey)
+    render()
+  }catch(error){destroy();throw error}
+  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;render()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;render()}},setQuery,retry,destroy}
 }

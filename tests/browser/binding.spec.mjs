@@ -164,3 +164,18 @@ test('native tree renders rotating disclosure glyph and folder/file icons withou
   await expander.click();await expect(branch).toHaveAttribute('aria-expanded','false')
   await expect.poll(()=>expander.evaluate(el=>getComputedStyle(el).transform)).toBe('none')
 })
+
+test('native tree search announces empty results and restores keyboard entry into the tree',async({page})=>{
+  const search=page.getByRole('searchbox',{name:'Search tree'}),root=page.locator('#tree'),status=page.locator('#tree-status')
+  await expect(search).toHaveAttribute('aria-controls','tree');await expect(status).toBeHidden()
+  await search.fill('missing');await expect(status).toHaveText('No matching items');await expect(status).toBeVisible()
+  expect(await page.evaluate(()=>tree.visibleCount)).toBe(0)
+  await search.fill('Apple')
+  await expect(status).toBeHidden()
+  await expect(root.getByRole('treeitem',{name:'Apple'})).toBeVisible()
+  await page.keyboard.press('ArrowDown');await expect(root.getByRole('treeitem',{name:'Parent'})).toBeFocused()
+  await page.evaluate(()=>tree.setQuery('Other'));await expect(search).toHaveValue('Other')
+  await expect(root.getByRole('treeitem',{name:'Other'})).toBeFocused()
+  await page.evaluate(()=>tree.destroy());await expect(search).not.toHaveAttribute('aria-controls');await expect(status).toBeHidden()
+  await search.fill('Apple');await expect(root.locator('[role="treeitem"]')).toHaveCount(0)
+})
