@@ -38,3 +38,5 @@ Native Pagination supports `animated` (default true), shared rolling digits, pre
 TreeView accepts optional `searchInput` and `statusElement` outside the tree. The binding connects input filtering and ArrowDown focus entry, synchronizes programmatic queries, exposes `visibleCount`, and writes localized `emptyLabel` / `noResultsLabel` into the caller-owned live region. These bindings and original ARIA attributes are released on destroy. The status region is independent of the tree role. Duplicate live mounts are rejected.
 
 TreeView and Pagination use the same Tabler Icons v3.51.0 outline paths as the Vue adapter, without a runtime icon dependency. See the included `THIRD_PARTY_NOTICES.md`.
+
+Responsive NavMenu switches at a strict fractional border-box breakpoint (width < breakpoint), matching Vue; a zero-width hidden host is not measured. Moving back to desktop preserves the content's original sibling position. Modified clicks on native links remain browser navigation gestures and do not change the selected value or close the current menu. Inline close restores toggle focus only if the close is still current.

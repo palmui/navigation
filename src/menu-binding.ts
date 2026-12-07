@@ -32,6 +32,7 @@ export interface NavMenuBinding{readonly open:string|null;readonly value:string|
 const focusSelector='a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]'
 const available=(el:HTMLElement)=>!el.matches(':disabled,[aria-disabled="true"]')&&!el.closest('[hidden],[inert]')&&!!el.getClientRects().length&&el.ownerDocument.defaultView?.getComputedStyle(el).visibility==='visible'
 const focusables=(root:HTMLElement)=>[...root.querySelectorAll<HTMLElement>(focusSelector)].filter(available)
+const modifiedLink=(element:HTMLElement,event:MouseEvent)=>element.matches('a[href]')&&(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)
 const delay=(value:number|undefined,fallback:number)=>Number.isFinite(value)?Math.max(0,Math.min(value!,2147483647)):fallback
 /** Native website navigation. Links keep their normal semantics; popup positioning is shared with @palmui/popover. */
 export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[],options:NavMenuOptions={}):NavMenuBinding{
@@ -195,7 +196,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
       trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',panel.id)
       if(mode==='popover')panel.setAttribute('popover','manual');else panel.removeAttribute('popover')
     }
-    const click=(event:MouseEvent)=>{if(event.defaultPrevented||!available(trigger))return;if(panel)change(open===item.value?null:item.value,false,true);else{change(null,false,true);select(item.value,event)}}
+    const click=(event:MouseEvent)=>{if(event.defaultPrevented||!available(trigger)||modifiedLink(trigger,event))return;if(panel)change(open===item.value?null:item.value,false,true);else{change(null,false,true);select(item.value,event)}}
     const key=(event:KeyboardEvent)=>triggerKey(event,item)
     const enter=(event:PointerEvent)=>{if(mode!=='popover'||event.pointerType!=='mouse')return;cancel();if(!available(trigger)){hovered=null;renderActive();return}if(panel){hovered=item.value;renderActive();schedule(item,event)}else{change(null,false,true);hovered=item.value;renderActive()}}
     trigger.addEventListener('click',click);trigger.addEventListener('keydown',key);trigger.addEventListener('pointerenter',enter);trigger.addEventListener('pointerleave',leave)
@@ -205,7 +206,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
       const panelClick=(event:MouseEvent)=>{
         if(event.defaultPrevented)return
         const action=(event.target as Element|null)?.closest?.<HTMLElement>('[data-nav-value]')
-        if(!action||!panel.contains(action)||action.matches(':disabled,[aria-disabled="true"]'))return
+        if(!action||!panel.contains(action)||action.matches(':disabled,[aria-disabled="true"]')||modifiedLink(action,event))return
         select(action.dataset.navValue??'',event)
         if(action.dataset.closeOnSelect!=='false')change(null,!action.matches('a[href]'),true)
       }

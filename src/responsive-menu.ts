@@ -103,12 +103,15 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     }else{
       const restoreFocus=!next&&inlineHost.contains(doc.activeElement)
       publish(next,notify)
-      if(restoreFocus&&!destroyed)toggle.focus({preventScroll:true})
+      if(restoreFocus&&!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
     }
   }
   function refresh(){
-    if(destroyed||root.clientWidth<=0)return
-    const next=root.clientWidth<=breakpoint
+    if(destroyed)return
+    const width=root.getBoundingClientRect().width
+    if(width<=0)return
+    // Identical strict, fractional border-box breakpoint as the Vue adapter.
+    const next=width<breakpoint
     if(next===mobile)return
     const hadFocus=content.contains(doc.activeElement)||toggle===doc.activeElement||!!drawer?.dialog.contains(doc.activeElement)
     menu.setOpen(null)
@@ -118,7 +121,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       const previous=silent;silent=true
       try{dialogBinding?.controller.forceClose('native')}finally{silent=previous}
       mobileOpen=false
-      desktopHost.append(content)
+      originalParent.insertBefore(content,nextSibling?.parentNode===originalParent?nextSibling:null)
       mobile=false;menu.setMode('popover');updateToggle()
       if(hadFocus)items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
     }else{
@@ -129,10 +132,10 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       if(firstMobile){firstMobile=false;if(options.defaultMobileOpen)setMobile(true)}
     }
   }
-  function click(event:MouseEvent){if(!event.defaultPrevented)setMobile(!mobileOpen,true)}
+  function click(event:MouseEvent){if(!event.defaultPrevented&&!toggle.matches(':disabled,[aria-disabled="true"]'))setMobile(!mobileOpen,true)}
   function key(event:KeyboardEvent){
     if(!mobile||mode!=='inline'||!mobileOpen||event.key!=='Escape'||event.defaultPrevented||event.isComposing)return
-    event.preventDefault();event.stopPropagation();setMobile(false,true);toggle.focus({preventScroll:true})
+    event.preventDefault();event.stopPropagation();setMobile(false,true);if(!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
   }
   function outside(event:Event){
     if(mobile&&mode==='inline'&&mobileOpen&&!event.composedPath().includes(root))setMobile(false,true)

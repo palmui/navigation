@@ -191,3 +191,38 @@ test('native navigation glyphs use stable outline geometry and remain decorative
   await expect(gap.first()).toHaveAttribute('aria-hidden','true')
   await expect(gap.first().locator('path')).toHaveCount(3)
 })
+
+test('responsive breakpoint is strict and fractional, and desktop restoration retains sibling order',async({page})=>{
+  const root=page.locator('#responsive'),toggle=page.locator('#mobile-toggle')
+  await page.evaluate(()=>{
+    responsive.destroy()
+    const sibling=document.createElement('span')
+    sibling.id='desktop-sibling';responsiveElements.desktopHost.append(sibling)
+    responsiveElements.root.style.width='600px'
+    window.responsive=mountInline()
+  })
+  await expect(toggle).toBeHidden()
+  await root.evaluate(el=>el.style.width='599.5px')
+  await expect(toggle).toBeVisible()
+  await toggle.click();await expect(page.locator('#mobile-inline')).toBeVisible()
+  await root.evaluate(el=>el.style.width='600px')
+  await expect(toggle).toBeHidden()
+  expect(await page.locator('#desktop-host').evaluate(el=>[...el.children].map(c=>c.id))).toEqual(['mobile-content','desktop-sibling'])
+  await root.evaluate(el=>el.style.width='600.5px')
+  await expect(toggle).toBeHidden()
+})
+test('modified native link clicks preserve navigation and do not select or close the active panel',async({page})=>{
+  const products=page.locator('#products'),panel=page.locator('#products-panel'),details=panel.locator('[data-nav-value="details"]')
+  await products.focus();await page.keyboard.press('ArrowDown');await expect(panel).toBeVisible()
+  await page.evaluate(()=>{
+    window.modifiedDefault=[]
+    document.addEventListener('click',event=>{
+      if(event.ctrlKey&&event.target.closest('a[href]')){modifiedDefault.push(event.defaultPrevented);event.preventDefault()}
+    })
+  })
+  await details.dispatchEvent('click',{button:0,ctrlKey:true,bubbles:true,cancelable:true})
+  await expect(panel).toBeVisible()
+  await page.locator('#about').dispatchEvent('click',{button:0,ctrlKey:true,bubbles:true,cancelable:true})
+  await expect(panel).toBeVisible()
+  expect(await page.evaluate(()=>({value:menu.value,changes:selectionChanges,defaults:modifiedDefault}))).toEqual({value:'details',changes:[],defaults:[false,false]})
+})
