@@ -86,3 +86,5 @@
   .palm-ui-tree__row[aria-disabled="true"] { color: GrayText; }
 }
 
+
+.palm-ui-tree__message[hidden] { display: none; }
