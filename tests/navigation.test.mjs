@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { pageCount, clampPage, paginationItems, pageKey, tabStop, nextTab, filterTree, visibleTreeRows, selectableLeaves, activeMenuRoot, effectiveMenuValue, openMenuItem } from '../dist/index.js'
+test('pagination is bounded, supports large counts and never duplicates page numbers', () => {
+  assert.equal(pageCount(Infinity), 0)
+  assert.equal(clampPage(NaN, 5), 1)
+  assert.equal(clampPage(8, 0), 0)
+  assert.deepEqual(paginationItems(20, 10), [1,'start-gap',9,10,11,'end-gap',20])
+  assert.deepEqual(paginationItems(20, 1), [1,2,3,4,5,'end-gap',20])
+  assert.deepEqual(paginationItems(20, 20), [1,'start-gap',16,17,18,19,20])
+  for (let total=0;total<100;total++) for(let page=0;page<=total+1;page++) {
+    const entries = paginationItems(total,page)
+    const numbers = entries.filter(n=>typeof n==='number')
+    assert.equal(new Set(numbers).size,numbers.length)
+    assert.ok(entries.length<=7)
+    if(total) assert.ok(numbers.includes(clampPage(page,total)))
+  }
+  assert.equal(paginationItems(Number.MAX_SAFE_INTEGER, 100).length,7)
+  assert.equal(pageKey('ArrowRight', 2, 5, true), 1)
+  assert.equal(pageKey('Home', 4, 5), 1)
+})
+test('tabs skip disabled, wrap and handle RTL and missing selection', () => {
+  const items = [{value:'a'}, {value:'b',disabled:true}, {value:'c'}]
+  assert.equal(tabStop(items,'b'),0)
+  assert.equal(nextTab(items,'a','ArrowRight').value,'c')
+  assert.equal(nextTab(items,'a','ArrowLeft').value,'c')
+  assert.equal(nextTab(items,'missing','ArrowLeft').value,'c')
+  assert.equal(nextTab(items,'a','ArrowRight',true).value,'c')
+  assert.equal(nextTab([items[1]],'b','Home'),undefined)
+  assert.equal(nextTab(items,'a','Escape'),undefined)
+})
+test('tree filtering retains ancestors, ARIA indices and enabled leaves', () => {
+  const nodes=[{id:'p',label:'Parent',children:[{id:'a',label:'Apple'},{id:'b',label:'Banana',disabled:true}]},{id:'x',label:'Other'}]
+  const children=n=>n.children
+  const match=filterTree(nodes,'apple',children)
+  assert.deepEqual([...match],['a','p'])
+  assert.deepEqual(visibleTreeRows(nodes,children,new Set(),match).map(r=>[r.node.id,r.level,r.position,r.siblingCount]),[['p',1,1,1],['a',2,1,1]])
+  assert.deepEqual(selectableLeaves(nodes,children).get('p'),['a'])
+  assert.deepEqual(visibleTreeRows(nodes,children,new Set(['p']),null).map(r=>r.node.id),['p','a','b','x'])
+})
+test('menu derives selected root and ignores disabled open panels', () => {
+  const items=[{value:'a',panel:{groups:[{items:[{kind:'heading',label:'Heading'},{value:'b',href:'/b'}]}]}},{value:'c',disabled:true,panel:{groups:[]}}]
+  assert.equal(effectiveMenuValue(items,'/b',null),'b')
+  assert.equal(activeMenuRoot(items,'b').value,'a')
+  assert.equal(openMenuItem(items,'c'),undefined)
+})

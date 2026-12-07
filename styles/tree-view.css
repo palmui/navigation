@@ -1,0 +1,87 @@
+.palm-ui-tree {
+  --palm-ui-tree-row-height: var(--palm-control-height);
+  --palm-ui-tree-indent: var(--palm-space-5);
+  display: grid;
+  gap: var(--palm-space-2);
+  min-inline-size: 0;
+  color: var(--palm-color-text-primary);
+  font: var(--palm-font-size-md)/var(--palm-font-leading-body) var(--palm-font-family-sans);
+}
+.palm-ui-tree__list { display: grid; gap: var(--palm-space-1); min-inline-size: 0; }
+.palm-ui-tree__list:empty { display: none; }
+.palm-ui-tree__window, .palm-ui-tree__item { display: contents; }
+.palm-ui-tree__list[data-virtual] { display: block; overflow: auto; overflow-anchor: none; }
+.palm-ui-tree__list[data-virtual] .palm-ui-tree__window { display: block; position: relative; }
+.palm-ui-tree__list[data-virtual] .palm-ui-tree__item {
+  display: grid;
+  position: absolute;
+  inset-inline: 0;
+  gap: var(--palm-space-1);
+  padding-block-end: var(--palm-space-1);
+}
+.palm-ui-tree__row, .palm-ui-tree__message {
+  margin-inline-start: min(calc(var(--palm-ui-tree-depth, 0) * var(--palm-ui-tree-indent)), 32%);
+}
+.palm-ui-tree__row {
+  display: flex;
+  align-items: center;
+  gap: var(--palm-space-2);
+  min-inline-size: 0;
+  min-block-size: var(--palm-ui-tree-row-height);
+  border-radius: var(--palm-radius-control);
+  padding-inline: var(--palm-space-1) var(--palm-space-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .palm-ui-tree__row:hover:not([aria-disabled="true"]) { background: var(--palm-color-bg-row-hover); }
+}
+.palm-ui-tree__row[aria-selected="true"] { background: var(--palm-color-bg-selected); }
+.palm-ui-tree__row:active:not([aria-disabled="true"]) { background: var(--palm-color-bg-hover); }
+.palm-ui-tree__row:focus-visible {
+  outline: var(--palm-control-indicator-width) solid var(--palm-color-focus);
+  outline-offset: calc(-1 * var(--palm-control-indicator-width));
+}
+.palm-ui-tree__row[aria-disabled="true"] { color: var(--palm-color-text-muted); cursor: default; }
+.palm-ui-tree__expander, .palm-ui-tree__expander-placeholder {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--palm-space-6);
+  min-block-size: var(--palm-ui-tree-row-height);
+  color: var(--palm-color-text-secondary);
+}
+.palm-ui-tree__expander > svg { transition: transform var(--palm-motion-duration-fast) var(--palm-motion-easing-standard); }
+.palm-ui-tree__row[aria-expanded="true"] .palm-ui-tree__expander > svg { transform: rotate(90deg); }
+.palm-ui-tree:dir(rtl) .palm-ui-tree__row[aria-expanded="false"] .palm-ui-tree__expander > svg { transform: rotate(180deg); }
+.palm-ui-tree__icon { display: grid; flex: none; place-items: center; color: var(--palm-color-text-secondary); }
+.palm-ui-tree__check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--palm-space-4);
+  block-size: var(--palm-space-4);
+  box-sizing: border-box;
+  border: var(--palm-control-border-width) solid var(--palm-color-border-field);
+  border-radius: var(--palm-radius-xs);
+}
+.palm-ui-tree__row:is([aria-checked="true"], [aria-checked="mixed"]) .palm-ui-tree__check {
+  border-color: var(--palm-color-accent-default);
+  background: var(--palm-color-accent-default);
+  color: var(--palm-color-accent-on);
+}
+.palm-ui-tree__row[aria-disabled="true"] :is(.palm-ui-tree__icon, .palm-ui-tree__expander, .palm-ui-tree__description) { color: inherit; }
+.palm-ui-tree__text { display: grid; flex: 1; min-inline-size: 0; padding-block: var(--palm-space-1); overflow-wrap: anywhere; }
+.palm-ui-tree__description, .palm-ui-tree__message { color: var(--palm-color-text-secondary); font-size: var(--palm-font-size-sm); }
+.palm-ui-tree__message { display: flex; align-items: center; flex-wrap: wrap; gap: var(--palm-space-2); padding: var(--palm-space-2); }
+.palm-ui-tree__actions { flex: none; }
+@media (pointer: coarse) {
+  .palm-ui-tree { --palm-ui-tree-row-height: max(var(--palm-control-height), calc(var(--palm-space-8) + var(--palm-space-3))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palm-ui-tree__expander > svg { transition: none; }
+}
+@media (forced-colors: active) {
+  .palm-ui-tree__row[aria-selected="true"] { outline: var(--palm-control-border-width) solid Highlight; outline-offset: -1px; }
+  .palm-ui-tree__row[aria-disabled="true"] { color: GrayText; }
+}
