@@ -73,6 +73,11 @@
       "types": "./dist/tree-loader.d.ts",
       "import": "./dist/tree-loader.js",
       "default": "./dist/tree-loader.js"
+    },
+    "./tree-window": {
+      "types": "./dist/tree-window.d.ts",
+      "import": "./dist/tree-window.js",
+      "default": "./dist/tree-window.js"
     }
   },
   "sideEffects": [

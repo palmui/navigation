@@ -53,3 +53,18 @@ test('native lazy tree retries errors, reconciles cascade selection, and aborts 
   await page.evaluate(()=>loadRequests[2].resolve([{id:'late',label:'Late result'}]))
   await expect(root.getByRole('treeitem')).toHaveCount(0)
 })
+
+test('native virtual tree mounts a bounded window, reveals distant keyboard targets and retains focus on scroll',async({page})=>{
+  const root=page.getByRole('tree',{name:'Virtual tree'}),first=root.getByRole('treeitem',{name:/^Row 0 /}),last=root.getByRole('treeitem',{name:'Row 999',exact:true})
+  await expect(first).toBeVisible()
+  expect(await root.getByRole('treeitem').count()).toBeLessThan(30)
+  await first.focus();await page.keyboard.press('End');await expect(last).toBeFocused()
+  expect(await root.getByRole('treeitem').count()).toBeLessThan(30)
+  expect(await root.evaluate(el=>el.scrollTop)).toBeGreaterThan(10000)
+  await root.evaluate(el=>el.scrollTop=0)
+  await expect(first).toBeAttached();await expect(last).toBeFocused()
+  await page.keyboard.press('Home');await expect(first).toBeFocused()
+  await page.evaluate(()=>virtualTree.setQuery('Row 999'))
+  await expect(last).toBeFocused();await expect(root.getByRole('treeitem')).toHaveCount(1)
+  await page.evaluate(()=>virtualTree.destroy());await expect(root).not.toHaveAttribute('data-virtual');await expect(root.getByRole('treeitem')).toHaveCount(0)
+})

@@ -85,3 +85,6 @@
   .palm-ui-tree__row[aria-selected="true"] { outline: var(--palm-control-border-width) solid Highlight; outline-offset: -1px; }
   .palm-ui-tree__row[aria-disabled="true"] { color: GrayText; }
 }
+
+/* Native and framework adapters share the variable-height window. */
+.palm-ui-tree__list { --palm-ui-tree-row-height: var(--palm-control-height); --palm-ui-tree-indent: var(--palm-space-5); }
