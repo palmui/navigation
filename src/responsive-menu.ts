@@ -27,7 +27,11 @@ export interface ResponsiveNavMenuBinding {
   readonly mobile: boolean
   readonly mobileOpen: boolean
   readonly open: string | null
+  readonly value: string | null
+  readonly activeValue: string | null
   setOpen(value: string | null): void
+  setValue(value: string | null): void
+  setCurrentPath(path?: string): void
   setMobileOpen(open: boolean): void
   refresh(): void
   destroy(): void
@@ -162,5 +166,5 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     updateToggle();refresh()
     if(options.open!==undefined&&(!mobile||mobileOpen))menu.setOpen(options.open)
   }catch(error){destroy();throw error}
-  return {get mobile(){return mobile},get mobileOpen(){return mobileOpen},get open(){return menu.open},setOpen(value){if(!destroyed&&(!mobile||mobileOpen))menu.setOpen(value)},setMobileOpen(next){setMobile(next)},refresh,destroy}
+  return {get mobile(){return mobile},get mobileOpen(){return mobileOpen},get open(){return menu.open},get value(){return menu.value},get activeValue(){return menu.activeValue},setValue(value){if(!destroyed)menu.setValue(value)},setCurrentPath(path){if(!destroyed)menu.setCurrentPath(path)},setOpen(value){if(!destroyed&&(!mobile||mobileOpen))menu.setOpen(value)},setMobileOpen(next){setMobile(next)},refresh,destroy}
 }

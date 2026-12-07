@@ -83,6 +83,11 @@
       "types": "./dist/responsive-menu.d.ts",
       "import": "./dist/responsive-menu.js",
       "default": "./dist/responsive-menu.js"
+    },
+    "./indicator": {
+      "types": "./dist/indicator.d.ts",
+      "import": "./dist/indicator.js",
+      "default": "./dist/indicator.js"
     }
   },
   "sideEffects": [

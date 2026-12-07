@@ -1,3 +1,4 @@
+import { measureIndicatorRect } from './indicator.js'
 import { nextTab, tabStop } from './tabs.js'
 
 export interface TabElements {readonly value:string;readonly tab:HTMLButtonElement;readonly panel:HTMLElement}
@@ -23,10 +24,10 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     const selected=items.find(item=>item.value===value)
     indicator.hidden=!selected
     if(!selected)return
-    const parent=tablist.getBoundingClientRect(),target=selected.tab.getBoundingClientRect()
-    const scaleX=parent.width/(tablist.offsetWidth||1)||1,scaleY=parent.height/(tablist.offsetHeight||1)||1
-    const x=(target.left-parent.left)/scaleX-tablist.clientLeft+tablist.scrollLeft,y=(target.top-parent.top)/scaleY-tablist.clientTop+tablist.scrollTop
-    for(const [name,n] of Object.entries({x,y,width:target.width/scaleX,'height-rect':target.height/scaleY}))indicator.style.setProperty('--palm-tabs-'+name,n+'px')
+    const rect=measureIndicatorRect(tablist,selected.tab)
+    indicator.hidden=!rect
+    if(!rect)return
+    for(const [name,n] of Object.entries({x:rect.x,y:rect.y,width:rect.width,'height-rect':rect.height}))indicator.style.setProperty('--palm-tabs-'+name,n+'px')
     indicator.toggleAttribute('data-disabled',selected.tab.disabled)
   }
   function schedule(){if(!destroyed&&view&&frame===undefined)frame=view.requestAnimationFrame(measure)}

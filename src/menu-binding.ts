@@ -1,20 +1,34 @@
-import { observeAnchoredPosition, showNativePopover, hideNativePopover, listenOutside, type Positioner } from '@palmui/popover'
+import { observeAnchoredPosition, showNativePopover, hideNativePopover, listenOutside, type Positioner, type Alignment } from '@palmui/popover'
+import { effectiveMenuValue, activeMenuRoot, type MenuItem } from './menu.js'
+import { measureIndicatorRect } from './indicator.js'
 export interface NavMenuElements{
   readonly value:string
   readonly trigger:HTMLElement
   readonly panel?:HTMLElement
   readonly content?:HTMLElement
+  readonly href?:string
 }
+export type NativeNavMenuIndicator = 'pill' | 'underline' | 'underline-reveal' | 'none'
 export interface NavMenuOptions{
   readonly open?:string|null
   readonly mode?:'popover'|'inline'
+  readonly value?:string|null
+  readonly currentPath?:string
+  readonly indicator?:NativeNavMenuIndicator
+  readonly underlineOrigin?:'left'|'center'|'right'
+  readonly track?:HTMLElement
+  readonly indicatorElement?:HTMLElement
+  readonly anchor?:HTMLElement
+  readonly align?:Alignment
+  readonly scrollBehavior?:'dismiss'|'reposition'
+  readonly onValueChange?:(value:string)=>void
   readonly delayDuration?:number
   readonly skipDelayDuration?:number
   readonly closeDelay?:number
   readonly onOpenChange?:(value:string|null)=>void
   readonly onSelect?:(value:string,event:MouseEvent)=>void
 }
-export interface NavMenuBinding{readonly open:string|null;setOpen(value:string|null):void;setMode(mode:'popover'|'inline'):void;destroy():void}
+export interface NavMenuBinding{readonly open:string|null;readonly value:string|null;readonly activeValue:string|null;setOpen(value:string|null):void;setValue(value:string|null):void;setCurrentPath(path?:string):void;setMode(mode:'popover'|'inline'):void;destroy():void}
 const focusSelector='a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]'
 const available=(el:HTMLElement)=>!el.matches(':disabled,[aria-disabled="true"]')&&!el.closest('[hidden],[inert]')&&!!el.getClientRects().length&&el.ownerDocument.defaultView?.getComputedStyle(el).visibility==='visible'
 const focusables=(root:HTMLElement)=>[...root.querySelectorAll<HTMLElement>(focusSelector)].filter(available)
@@ -29,11 +43,57 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     keys.add(value);ids.add(trigger.id);elements.add(trigger)
     if(panel){ids.add(panel.id);elements.add(panel)}
   }
+  const track=options.track??root.querySelector<HTMLElement>('.palm-ui-nav-menu__list')??undefined
+  const marker=options.indicatorElement??track?.querySelector<HTMLElement>('.palm-ui-nav-menu__indicator')??undefined
+  if((options.anchor&&!root.contains(options.anchor))||(track&&!root.contains(track))||(marker&&(!track||!track.contains(marker))))throw new TypeError('Navigation indicator and anchor must belong to root')
+  const indicator=options.indicator??root.getAttribute('data-indicator')??'none'
+  if(options.indicator)root.setAttribute('data-indicator',options.indicator)
+  if(options.underlineOrigin)root.setAttribute('data-underline-origin',options.underlineOrigin)
   let mode=options.mode??'popover',open:string|null=null,destroyed=false
+  let value=options.value??null,currentPath=options.currentPath,hovered:string|null=null,frame:number|undefined
+  const view=root.ownerDocument.defaultView
+  const actions=new Map(items.map(item=>[item.value,[...item.panel?.querySelectorAll<HTMLElement>('[data-nav-value]')??[]]]))
+  const href=(element:HTMLElement)=>element.getAttribute('data-nav-href')??element.getAttribute('href')??undefined
+  const models:MenuItem[]=items.map(item=>({value:item.value,href:item.href??href(item.trigger),panel:item.panel?{groups:[{items:(actions.get(item.value)??[]).map(el=>({value:el.dataset.navValue!,href:href(el)}))}]}:undefined}))
+  const active=()=>effectiveMenuValue(models,currentPath,value)
   let timer:ReturnType<typeof setTimeout>|undefined,positioner:Positioner|undefined,lastClosed=-Infinity
   const cleanup:(()=>void)[]=[]
   const itemFor=(value:string|null)=>items.find(item=>item.value===value)
   const enabled=()=>items.filter(item=>available(item.trigger))
+  function indicatorValue(){
+    const rootValue=activeMenuRoot(models,active())?.value??null
+    return indicator==='underline-reveal'?rootValue:hovered??open??rootValue
+  }
+  function measure(){
+    frame=undefined;if(destroyed||!marker||!track)return
+    const target=itemFor(indicatorValue())?.trigger
+    const rect=mode==='popover'&&(indicator==='pill'||indicator==='underline')&&target?measureIndicatorRect(track,target):null
+    marker.hidden=!rect
+    if(!rect)return
+    for(const [name,n] of Object.entries(rect))marker.style.setProperty('--palm-nav-'+name,n+'px')
+  }
+  function scheduleIndicator(){if(view&&marker&&frame===undefined)frame=view.requestAnimationFrame(measure)}
+  function renderActive(){
+    if(destroyed)return
+    const effective=active(),rootValue=indicatorValue()
+    for(const item of items){
+      item.trigger.toggleAttribute('data-active',item.value===rootValue)
+      if(!item.panel&&item.value===effective)item.trigger.setAttribute('aria-current','page')
+      else item.trigger.removeAttribute('aria-current')
+      for(const action of actions.get(item.value)??[]){
+        const selected=action.dataset.navValue===effective
+        action.toggleAttribute('data-active',selected)
+        if(selected)action.setAttribute('aria-current','page');else action.removeAttribute('aria-current')
+      }
+    }
+    scheduleIndicator()
+  }
+  function setValue(next:string|null){if(!destroyed){value=next;renderActive()}}
+  function select(next:string,event:MouseEvent){
+    options.onSelect?.(next,event)
+    if(destroyed)return
+    if(value!==next){setValue(next);options.onValueChange?.(next)}
+  }
   function cancel(){if(timer!==undefined)clearTimeout(timer);timer=undefined}
   function release(){positioner?.destroy();positioner=undefined}
   function hide(item:NavMenuElements){
@@ -46,7 +106,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(mode==='inline'){panel.removeAttribute('popover');panel.style.visibility='visible';return}
     panel.setAttribute('popover','manual');panel.style.visibility='hidden'
     showNativePopover(panel)
-    const current=observeAnchoredPosition({anchor:trigger,panel,content,align:'start',tokenPrefix:'nav-menu',fitAvailableHeight:true,logicalAlignment:true,scrollBehavior:'reposition',
+    const current=observeAnchoredPosition({anchor:options.anchor??trigger,panel,content,align:options.align??'start',tokenPrefix:'nav-menu',fitAvailableHeight:true,logicalAlignment:true,scrollBehavior:options.scrollBehavior??'reposition',
       onDismiss:()=>{if(open===item.value)change(null,false,true)},
       onPosition(position){panel.style.left=position.left+'px';panel.style.top=position.top+'px';panel.style.width=position.width+'px';panel.style.height=position.height+'px';panel.style.maxHeight=position.maxHeight+'px';panel.style.setProperty('--palm-anchored-content-max-height',position.contentMaxHeight+'px');panel.style.visibility='visible'}
     })
@@ -59,18 +119,21 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(open===value)return
     const previous=itemFor(open)
     release();open=value
+    if(value===null)hovered=null
     if(previous){hide(previous);lastClosed=Date.now()}
     if(next)show(next)
+    renderActive()
     if(restore&&previous&&!open)previous.trigger.focus({preventScroll:true})
     if(notify&&!destroyed)options.onOpenChange?.(open)
   }
   function setMode(next:'popover'|'inline'){
     if(destroyed||mode===next)return
-    change(null);mode=next;root.toggleAttribute('data-native-inline',mode==='inline')
+    change(null);hovered=null;mode=next;root.toggleAttribute('data-native-inline',mode==='inline')
     for(const item of items)if(item.panel){
       if(mode==='inline')item.panel.removeAttribute('popover');else item.panel.setAttribute('popover','manual')
       for(const name of ['left','top','width','height','max-height','visibility','--palm-anchored-content-max-height'])item.panel.style.removeProperty(name)
     }
+    renderActive()
   }
   function schedule(item:NavMenuElements,event:PointerEvent){
     if(destroyed||mode!=='popover'||event.pointerType!=='mouse'||!item.panel||!available(item.trigger))return
@@ -82,6 +145,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     const target=event.relatedTarget
     if(target instanceof root.ownerDocument.defaultView!.Node&&(items.some(item=>item.trigger.contains(target))||itemFor(open)?.panel?.contains(target)))return
     if(itemFor(open)?.panel?.contains(root.ownerDocument.activeElement))return
+    hovered=null;renderActive()
     cancel();timer=setTimeout(()=>{timer=undefined;change(null,false,true)},delay(options.closeDelay,150))
   }
   function focusPanel(item:NavMenuElements,last=false){
@@ -131,9 +195,9 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
       trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',panel.id)
       if(mode==='popover')panel.setAttribute('popover','manual');else panel.removeAttribute('popover')
     }
-    const click=(event:MouseEvent)=>{if(event.defaultPrevented||!available(trigger))return;if(panel)change(open===item.value?null:item.value,false,true);else{change(null,false,true);options.onSelect?.(item.value,event)}}
+    const click=(event:MouseEvent)=>{if(event.defaultPrevented||!available(trigger))return;if(panel)change(open===item.value?null:item.value,false,true);else{change(null,false,true);select(item.value,event)}}
     const key=(event:KeyboardEvent)=>triggerKey(event,item)
-    const enter=(event:PointerEvent)=>{cancel();if(panel)schedule(item,event);else if(mode==='popover'&&event.pointerType==='mouse')change(null,false,true)}
+    const enter=(event:PointerEvent)=>{if(mode!=='popover'||event.pointerType!=='mouse')return;cancel();if(!available(trigger)){hovered=null;renderActive();return}if(panel){hovered=item.value;renderActive();schedule(item,event)}else{change(null,false,true);hovered=item.value;renderActive()}}
     trigger.addEventListener('click',click);trigger.addEventListener('keydown',key);trigger.addEventListener('pointerenter',enter);trigger.addEventListener('pointerleave',leave)
     cleanup.push(()=>{trigger.removeEventListener('click',click);trigger.removeEventListener('keydown',key);trigger.removeEventListener('pointerenter',enter);trigger.removeEventListener('pointerleave',leave)})
     if(panel){
@@ -142,14 +206,23 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
         if(event.defaultPrevented)return
         const action=(event.target as Element|null)?.closest?.<HTMLElement>('[data-nav-value]')
         if(!action||!panel.contains(action)||action.matches(':disabled,[aria-disabled="true"]'))return
-        options.onSelect?.(action.dataset.navValue??'',event)
+        select(action.dataset.navValue??'',event)
         if(action.dataset.closeOnSelect!=='false')change(null,!action.matches('a[href]'),true)
       }
       panel.addEventListener('keydown',panelKeydown);panel.addEventListener('click',panelClick);panel.addEventListener('pointerenter',cancel);panel.addEventListener('pointerleave',leave)
       cleanup.push(()=>{panel.removeEventListener('keydown',panelKeydown);panel.removeEventListener('click',panelClick);panel.removeEventListener('pointerenter',cancel);panel.removeEventListener('pointerleave',leave)})
     }
   }
-  cleanup.push(listenOutside(root,()=>change(null,false,true)))
+  cleanup.push(listenOutside(root,()=>{hovered=null;change(null,false,true);renderActive()}))
+  if(marker&&track){
+    marker.setAttribute('aria-hidden','true')
+    if(view?.ResizeObserver){
+      const observer=new view.ResizeObserver(scheduleIndicator);observer.observe(track)
+      for(const item of items)observer.observe(item.trigger)
+      cleanup.push(()=>observer.disconnect())
+    }else if(view){view.addEventListener('resize',scheduleIndicator);cleanup.push(()=>view.removeEventListener('resize',scheduleIndicator))}
+  }
   if(options.open!==undefined)change(options.open)
-  return {get open(){return open},setOpen(value){change(value)},setMode,destroy(){if(destroyed)return;change(null);destroyed=true;cancel();release();for(const dispose of cleanup)dispose()}}
+  renderActive()
+  return {get open(){return open},get value(){return value},get activeValue(){return active()},setOpen(value){change(value)},setValue,setCurrentPath(path){if(!destroyed){currentPath=path;renderActive()}},setMode,destroy(){if(destroyed)return;change(null);destroyed=true;cancel();release();if(frame!==undefined)view?.cancelAnimationFrame(frame);for(const dispose of cleanup)dispose()}}
 }

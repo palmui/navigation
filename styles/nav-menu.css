@@ -95,3 +95,5 @@
 .palm-ui-nav-menu[data-native-mobile] .palm-ui-nav-panel { inline-size: 100%; grid-template-columns: minmax(0,1fr); padding: var(--palm-space-2) 0 var(--palm-space-4); }
 .palm-ui-nav-menu[data-native-mobile] .palm-ui-nav-panel__groups { grid-template-columns: minmax(0,1fr); }
 .palm-ui-nav-menu[data-native-mobile] .palm-ui-nav-content { max-block-size: none; overflow: visible; }
+
+.palm-ui-nav-menu .palm-ui-nav-menu__indicator[hidden] { display: none; }
