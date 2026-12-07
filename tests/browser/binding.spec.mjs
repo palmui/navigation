@@ -153,3 +153,14 @@ test('native pagination retains indicator, arrows and live region with an animat
   const box=await next.locator('svg').boundingBox();expect(box.width).toBeGreaterThan(0)
   await next.click();await expect(status).toHaveText('Page 6 of 12')
 })
+
+test('native tree renders rotating disclosure glyph and folder/file icons without exposing them as names',async({page})=>{
+  const root=page.locator('#tree'),branch=root.getByRole('treeitem',{name:'Parent',exact:true})
+  const expander=branch.locator('.palm-ui-tree__expander svg')
+  await expect(expander).toBeVisible()
+  expect(await expander.evaluate(el=>getComputedStyle(el).transform)).not.toBe('none')
+  await expect(branch.locator('.palm-ui-tree__icon svg')).toBeVisible()
+  await expect(root.getByRole('treeitem',{name:'Apple',exact:true}).locator('.palm-ui-tree__icon svg')).toBeVisible()
+  await expander.click();await expect(branch).toHaveAttribute('aria-expanded','false')
+  await expect.poll(()=>expander.evaluate(el=>getComputedStyle(el).transform)).toBe('none')
+})
