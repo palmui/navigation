@@ -44,3 +44,24 @@ test('menu derives selected root and ignores disabled open panels', () => {
   assert.equal(activeMenuRoot(items,'b').value,'a')
   assert.equal(openMenuItem(items,'c'),undefined)
 })
+
+test('tree algorithms handle deep nesting without overflowing the call stack and reject cycles',()=>{
+  let node={id:'leaf',label:'Target'},opened=new Set()
+  for(let i=0;i<20000;i++){const id='node-'+i;opened.add(id);node={id,label:id,children:[node]}}
+  const children=n=>n.children
+  const matches=filterTree([node],'target',children)
+  assert.equal(matches.size,20001)
+  const rows=visibleTreeRows([node],children,opened,matches)
+  assert.equal(rows.length,20001);assert.equal(rows.at(-1).level,20001)
+  const leaves=selectableLeaves([node],children)
+  assert.deepEqual(leaves.get(node.id),['leaf'])
+  const cyclic={id:'cycle',label:'Cycle'};cyclic.children=[cyclic]
+  assert.throws(()=>filterTree([cyclic],'cycle',children),TypeError)
+  assert.throws(()=>selectableLeaves([cyclic],children),TypeError)
+  assert.throws(()=>visibleTreeRows([cyclic],children,new Set(['cycle']),null),TypeError)
+})
+test('featured menu entries participate in current route and root selection',()=>{
+  const items=[{value:'parent',panel:{groups:[],featured:{value:'featured',href:'/feature'}}}]
+  assert.equal(effectiveMenuValue(items,'/feature',null),'featured')
+  assert.equal(activeMenuRoot(items,'featured'),items[0])
+})
