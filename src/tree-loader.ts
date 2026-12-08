@@ -9,6 +9,7 @@ export interface TreeLoaderOptions<T extends TreeNode> {
   readonly loadChildren?: TreeLoadChildren<T> | undefined
   readonly onChange?: ((node: T, state: TreeLoadState) => void) | undefined
   readonly onError?: ((node: T, error: unknown) => void) | undefined
+  readonly onObserverError?: ((error: unknown) => void) | undefined
 }
 /** Owns loaded children, globally unique node IDs and cancellation. The renderer owns expansion. */
 export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<T>) {
@@ -17,6 +18,10 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
   const pending = new Map<string, AbortController>()
   const failed = new Set<string>()
   let destroyed = false
+  const aborted=Symbol('aborted')
+  function notify<A extends unknown[]>(callback: ((...args:A)=>void)|undefined,...args:A){
+    try{callback?.(...args)}catch(error){try{options.onObserverError?.(error)}catch{/* Observers cannot strand the loader. */}}
+  }
 
   // Validate a complete batch before making any ID visible. Iterative traversal
   // also rejects repeated references and cycles, without recursing into malformed data.
@@ -48,24 +53,34 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
     const controller = new AbortController()
     pending.set(node.id,controller);failed.delete(node.id)
     const current = () => !destroyed && !controller.signal.aborted && pending.get(node.id) === controller
-    options.onChange?.(node,'loading')
+    notify(options.onChange,node,'loading')
     if (!current()) return false
     let result: readonly T[], batch: Map<string,T>
     try {
-      result = await options.loadChildren(node,{signal:controller.signal})
-      if (!current()) return false
-      batch = validate(result)
+      let release=()=>{}
+      const cancellation=new Promise<typeof aborted>(resolve=>{
+        const cancel=()=>resolve(aborted)
+        controller.signal.addEventListener('abort',cancel,{once:true})
+        release=()=>controller.signal.removeEventListener('abort',cancel)
+        if(controller.signal.aborted)cancel()
+      })
+      let response:readonly T[]|typeof aborted
+      try{response=await Promise.race([options.loadChildren(node,{signal:controller.signal}),cancellation])}finally{release()}
+      if(response===aborted||!current())return false
+      result=response
+      batch=validate(result)
+      if(!current())return false
     } catch (error) {
       if (!current()) return false
       pending.delete(node.id);failed.add(node.id)
-      options.onChange?.(node,'error')
-      if (!destroyed) options.onError?.(node,error)
+      notify(options.onChange,node,'error')
+      if (!destroyed) notify(options.onError,node,error)
       return false
     }
     pending.delete(node.id)
     for (const [id,child] of batch) known.set(id,child)
     loaded.set(node.id,[...result])
-    options.onChange?.(node,'loaded')
+    notify(options.onChange,node,'loaded')
     return true
   }
   return {

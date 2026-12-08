@@ -29,3 +29,25 @@ test('cyclic or duplicate initial input is rejected before use',()=>{
   const cyclic={id:'cycle',label:'Cycle'};cyclic.children=[cyclic]
   assert.throws(()=>createTreeLoader({nodes:[cyclic],children}),TypeError)
 })
+
+test('destroy settles load even if the provider ignores abort',async()=>{
+  let signal
+  const loader=createTreeLoader({nodes:[branch],children,loadChildren:(_,ctx)=>{signal=ctx.signal;return new Promise(()=>{})}})
+  const pending=loader.load(branch)
+  loader.destroy()
+  assert.equal(signal.aborted,true)
+  assert.equal(await pending,false)
+  assert.equal(loader.state(branch),'idle')
+})
+test('throwing observers cannot strand the tree loading state',async()=>{
+  const errors=[]
+  let attempts=0
+  const loader=createTreeLoader({nodes:[branch],children,loadChildren:async()=>{if(++attempts===1)throw new Error('offline');return [{id:'loaded',label:'Loaded'}]},onChange(){throw new Error('render failed')},onError(){throw new Error('report failed')},onObserverError:error=>errors.push(error.message)})
+  assert.equal(await loader.load(branch),false)
+  assert.equal(loader.state(branch),'error')
+  assert.equal(await loader.load(branch),true)
+  assert.equal(loader.state(branch),'loaded')
+  assert.equal(loader.has('loaded'),true)
+  assert.deepEqual(errors,['render failed','render failed','report failed','render failed','render failed'])
+  loader.destroy()
+})
