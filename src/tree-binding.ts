@@ -64,7 +64,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   const estimate=virtual?.estimatedRowHeight&&Number.isFinite(virtual.estimatedRowHeight)&&virtual.estimatedRowHeight>0?virtual.estimatedRowHeight:56
   const overscan=Math.max(0,Math.min(100,Math.floor(Number.isFinite(virtual?.overscan)?virtual!.overscan!:4)))
   const heights=new Map<string,number>()
-  let indices=new Map<string,number>(),offsets=[0],frame:number|undefined,observer:ResizeObserver|undefined
+  let indices=new Map<string,number>(),available:TreeRow[]=[],enabledIndices=new Map<string,number>(),firstChildren=new Map<string,TreeRow>(),offsets=[0],frame:number|undefined,observer:ResizeObserver|undefined
   let viewportWidth=root.clientWidth
   const view=doc.defaultView
   const originalMaxHeight=root.style.maxBlockSize,originalVirtual=root.hasAttribute('data-virtual')
@@ -76,18 +76,21 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   if(search&&root.id)search.setAttribute('aria-controls',root.id)
   if(status)status.setAttribute('role','status')
   function checkedState(node:TreeNode){return checkStates?.get(node.id)??'false'}
-  function enabled(){return rows.filter(row=>!row.node.disabled)}
   function render(){
     if(destroyed)return
     checkStates=checkIndex?.getStates(checked)
     const active=(root.getRootNode() as Document|ShadowRoot).activeElement
     const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
-    const available=enabled(),availableIds=new Set(available.map(row=>row.node.id))
-    while(focused!==undefined&&!availableIds.has(focused)){focused=parents.get(focused)??undefined}
+    // Build navigation indices only when the visible topology changes.
+    indices=new Map(rows.map((row,index)=>[row.node.id,index]))
+    available=rows.filter(row=>!row.node.disabled)
+    enabledIndices=new Map(available.map((row,index)=>[row.node.id,index]))
+    firstChildren=new Map()
+    for(const row of available)if(row.parent!==null&&!firstChildren.has(row.parent))firstChildren.set(row.parent,row)
+    while(focused!==undefined&&!enabledIndices.has(focused)){focused=parents.get(focused)??undefined}
     focused??=available.find(row=>selected.has(row.node.id)||checked.has(row.node.id))?.node.id??available[0]?.node.id
     if(virtual){
-      indices=new Map(rows.map((row,index)=>[row.node.id,index]))
       for(const id of heights.keys())if(!indices.has(id))heights.delete(id)
       updateOffsets()
     }
@@ -229,7 +232,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   }
   function focus(key?:string,reveal=true){
     if(key===undefined)return
-    const row=virtual?rows[indices.get(key)??-1]:rows.find(row=>row.node.id===key)
+    const row=rows[indices.get(key)??-1]
     if(!row||row.node.disabled)return
     focused=key
     if(virtual){
@@ -253,19 +256,20 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
     else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
   }
-  function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return virtual&&id!==undefined?rows[indices.get(id)??-1]:rows.find(row=>elements.get(row.node.id)===target)}
+  function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return id!==undefined&&elements.get(id)===target?rows[indices.get(id)??-1]:undefined}
   function activate(row:TreeRow){if(mode==='none'&&row.branch)expand(row,!row.expanded);else select(row);if(!destroyed)options.onActivate?.(row.node)}
   function click(event:MouseEvent){if(destroyed||event.defaultPrevented)return;const target=(event.target as Element|null)?.closest?.<HTMLElement>('[data-tree-retry]');if(target&&window.contains(target)){retry(target.dataset.treeRetry!);return}const row=rowFor(event);if(!row||row.node.disabled)return;focus(row.node.id);if(destroyed)return;if((event.target as Element).closest('.palm-ui-tree__expander'))expand(row,!row.expanded);else activate(row)}
   function key(event:KeyboardEvent){
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return
     const row=rowFor(event);if(!row||row.node.disabled||event.target!==elements.get(row.node.id))return
-    const list=enabled(),index=list.indexOf(row),rtl=doc.defaultView?.getComputedStyle(root).direction==='rtl'
+    const list=available,index=enabledIndices.get(row.node.id);if(index===undefined)return
+    const rtl=doc.defaultView?.getComputedStyle(root).direction==='rtl'
     switch(event.key){
       case 'ArrowDown':focus(list[index+1]?.node.id);break
       case 'ArrowUp':focus(list[index-1]?.node.id);break
       case 'Home':focus(list[0]?.node.id);break
       case 'End':focus(list.at(-1)?.node.id);break
-      case rtl?'ArrowLeft':'ArrowRight':if(!row.expanded)expand(row,true);else if(loader.state(row.node)==='error')retry(row.node.id);else focus(list.find(child=>child.parent===row.node.id)?.node.id);break
+      case rtl?'ArrowLeft':'ArrowRight':if(!row.expanded)expand(row,true);else if(loader.state(row.node)==='error')retry(row.node.id);else focus(firstChildren.get(row.node.id)?.node.id);break
       case rtl?'ArrowRight':'ArrowLeft':if(row.expanded&&!query)expand(row,false);else focus(row.parent??undefined);break
       case ' ':select(row);break
       case 'Enter':activate(row);break
@@ -299,7 +303,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(status){restoreAttribute(status,'role',statusRole);status.hidden=statusHidden??false;status.textContent=statusText??null;mountedStatus.delete(status)}
     for(const [name,value] of rootAttributes)restoreAttribute(root,name,value)
     if(!hadListClass)root.classList.remove('palm-ui-tree__list')
-    window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();mountedTrees.delete(root)
+    window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();indices.clear();enabledIndices.clear();firstChildren.clear();rows=[];available=[];mountedTrees.delete(root)
   }
   mountedTrees.add(root);if(search)mountedSearch.add(search);if(status)mountedStatus.add(status)
   try{

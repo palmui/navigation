@@ -377,3 +377,28 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({tabFocus:true,pageFocus:true,treeFocus:true});
  });
 }
+
+test('native large tree bounds rendering and navigates to empty, distant and filtered keys',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountTreeView}=await import('/dist/index.js');
+  const root=document.createElement('div');root.style.cssText='position:fixed;left:20px;top:20px;width:280px';document.body.append(root);
+  const nodes=Array.from({length:10000},(_,i)=>({id:i?'r-'+i:'',label:'Scale '+i,disabled:i===9998,description:i%8===0?'Wrapped description for variable height measurements':undefined}));
+  const started=performance.now(),tree=mountTreeView(root,{nodes,label:'Scale tree',virtual:{height:240}}),mountMs=performance.now()-started;
+  const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const count=()=>root.querySelectorAll('[role=treeitem]').length;
+  const key=name=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+  try{
+   await frames();const initial=count(),first=root.querySelector('[data-tree-key=""]');
+   first.focus();key('End');await frames();const end=document.activeElement.dataset.treeKey,atEnd=count(),scroll=root.scrollTop;
+   key('ArrowUp');await frames();const previous=document.activeElement.dataset.treeKey;
+   root.scrollTop=0;await frames();const retained=document.activeElement.dataset.treeKey==='r-9997',pinned=count();
+   key('Home');await frames();const home=document.activeElement===first||document.activeElement.dataset.treeKey==='';
+   tree.setQuery('Scale 9999');await frames();const filtered=document.activeElement.dataset.treeKey==='r-9999'&&count()===1&&tree.visibleCount===1;
+   tree.destroy();return {mountMs,initial,atEnd,pinned,scroll,end,previous,retained,home,filtered,clean:root.childElementCount===0};
+  }finally{tree.destroy();root.remove();}
+ });
+ console.log('TREE_SCALE '+JSON.stringify(result));
+ expect(result).toMatchObject({end:'r-9999',previous:'r-9997',retained:true,home:true,filtered:true,clean:true});
+ expect(result.scroll).toBeGreaterThan(100000);
+ for(const key of ['initial','atEnd','pinned'])expect(result[key],key).toBeLessThan(60);
+});
