@@ -54,7 +54,9 @@ export function createPaginationDigits(root: HTMLElement): PaginationDigits {
         if(!enabled||typeof incoming.animate!=='function'){digit.root.replaceChildren(incoming);continue}
         digit.outgoing=outgoing;outgoing.removeAttribute('data-pagination-digit');digit.root.append(incoming)
         for(const [element,frames] of [[outgoing,[{transform:'translateY(0)'},{transform:`translateY(${-100*direction}%)`}]], [incoming,[{transform:`translateY(${100*direction}%)`},{transform:'translateY(0)'}]]] as const){
-          const animation=element.animate([...frames],{duration,easing})
+          let animation:Animation
+          try{animation=element.animate([...frames],{duration,easing})}
+          catch{stop(digit);digit.root.replaceChildren(incoming);break}
           animation.id='palm-ui-pagination-digit';digit.animations.add(animation)
           const complete=()=>{
             digit.animations.delete(animation)

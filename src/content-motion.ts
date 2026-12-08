@@ -12,7 +12,7 @@ export function createContentMotion(host: HTMLElement, options: ContentMotionOpt
   const preference=view?.matchMedia?.('(prefers-reduced-motion: reduce)')
   const prefix=options.tokenPrefix??'tabs'
   let previous:{target:HTMLElement|null;value:string|null;index:number;enabled:boolean}|undefined
-  let running:Animation|undefined,destroyed=false
+  let running:Animation|undefined,destroyed=false,revision=0
   function cancel(){
     if(!running)return
     const animation=running;running=undefined
@@ -26,8 +26,10 @@ export function createContentMotion(host: HTMLElement, options: ContentMotionOpt
       if(destroyed)return
       const old=previous
       if(old&&old.target===target&&old.value===value&&old.index===index&&old.enabled===enabled)return
+      const ticket=++revision
       previous={target,value,index,enabled}
       cancel()
+      if(destroyed||ticket!==revision)return
       if(!target||!enabled||!view||preference?.matches||!old||old.value===value||value===null||index<0||typeof target.animate!=='function')return
       const css=view.getComputedStyle(target)
       const time=css.getPropertyValue(`--palm-${prefix}-motion-duration`).trim()
@@ -35,7 +37,9 @@ export function createContentMotion(host: HTMLElement, options: ContentMotionOpt
       if(!Number.isFinite(duration)||duration<=0)return
       const distance=css.getPropertyValue(`--palm-${prefix}-content-distance`).trim()||'0px'
       const direction=old.index<0||old.index===index?0:(index>old.index?1:-1)*(css.direction==='rtl'?-1:1)
-      const animation=target.animate([{opacity:0,transform:`translateX(calc(${distance} * ${direction}))`},{opacity:1,transform:'translateX(0px)'}],{duration,easing:css.getPropertyValue(`--palm-${prefix}-motion-easing`).trim()||'ease-out'})
+      let animation:Animation
+      try{animation=target.animate([{opacity:0,transform:`translateX(calc(${distance} * ${direction}))`},{opacity:1,transform:'translateX(0px)'}],{duration,easing:css.getPropertyValue(`--palm-${prefix}-motion-easing`).trim()||'ease-out'})}
+      catch{return} // Invalid custom tokens must not prevent selection or focus.
       animation.id='palm-ui-'+prefix+'-content'
       running=animation
       const finish=()=>{if(running!==animation)return;running=undefined;options.onAnimating?.(false)}
