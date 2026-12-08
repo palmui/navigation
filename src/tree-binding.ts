@@ -59,6 +59,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
   let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,rows:TreeRow[]=[]
   const elements=new Map<string,HTMLElement>(),wrappers=new Map<string,HTMLElement>()
+  const presentations=new Map<string,readonly unknown[]>()
   const virtual=options.virtual&&Number.isFinite(options.virtual.height)&&options.virtual.height>0?options.virtual:undefined
   const estimate=virtual?.estimatedRowHeight&&Number.isFinite(virtual.estimatedRowHeight)&&virtual.estimatedRowHeight>0?virtual.estimatedRowHeight:56
   const overscan=Math.max(0,Math.min(100,Math.floor(Number.isFinite(virtual?.overscan)?virtual!.overscan!:4)))
@@ -90,6 +91,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       updateOffsets()
     }
     renderWindow(true)
+    renderSelection(false)
     if(status){const message=rows.length?'':query?(options.noResultsLabel??'No matching items'):(options.emptyLabel??'No items');status.hidden=rows.length>0;if(status.textContent!==message)status.textContent=message}
     if(hadFocus){
       const retry=retryFocus===undefined?undefined:[...window.querySelectorAll<HTMLButtonElement>('[data-tree-retry]')].find(el=>el.dataset.treeRetry===retryFocus)
@@ -97,9 +99,9 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     }
     scheduleLoads()
   }
-  function renderSelection(){
+  function renderSelection(recompute=true){
     if(destroyed)return
-    if(mode==='check')checkStates=checkIndex?.getStates(checked)
+    if(recompute&&mode==='check')checkStates=checkIndex?.getStates(checked)
     for(const [id,control] of elements){
       if(mode==='single'||mode==='multiple'){
         const state=String(selected.has(id))
@@ -149,22 +151,39 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     offsets=treeOffsets(rows.map(row=>row.node.id),heights,estimate)
     window.style.blockSize=(offsets.at(-1)??0)+'px'
   }
-  function renderWindow(rebuild=false){
+  function presentation(row:TreeRow):readonly unknown[]{
+    // Store scalar values, not the mutable node or a freshly allocated TreeRow.
+    return [row.node.label,row.node.description,Boolean(row.node.disabled),row.level,
+      row.position,row.siblingCount,row.branch,row.expanded,loader.state(row.node)]
+  }
+  function renderWindow(reconcile=false){
     if(destroyed)return
-    if(rebuild){
-      for(const wrapper of wrappers.values())observer?.unobserve(wrapper)
-      wrappers.clear();elements.clear();window.replaceChildren()
-    }
     const pinned=focused===undefined?undefined:indices.get(focused)
     const desired=virtual?treeWindowIndices(offsets,root.scrollTop,root.clientHeight||virtual.height,overscan,pinned===undefined?[]:[pinned]):rows.map((_,index)=>index)
     const wanted=new Set(desired.map(i=>rows[i]!.node.id))
-    for(const [id,wrapper] of wrappers)if(!wanted.has(id)){observer?.unobserve(wrapper);wrapper.remove();wrappers.delete(id);elements.delete(id)}
+    for(const [id,wrapper] of wrappers)if(!wanted.has(id)){observer?.unobserve(wrapper);wrapper.remove();wrappers.delete(id);elements.delete(id);presentations.delete(id)}
     let cursor:ChildNode|null=window.firstChild
     for(const index of desired){
       const row=rows[index]!,id=row.node.id
       let wrapper=wrappers.get(id)
-      if(!wrapper){wrapper=createRow(row);wrappers.set(id,wrapper);observer?.observe(wrapper)}
-      if(virtual)wrapper.style.insetBlockStart=offsets[index]+'px'
+      const nextPresentation=reconcile||!wrapper?presentation(row):undefined
+      if(wrapper&&nextPresentation){
+        const previous=presentations.get(id)
+        if(!previous||nextPresentation.some((value,i)=>!Object.is(value,previous[i]))){
+          if(cursor===wrapper)cursor=wrapper.nextSibling
+          observer?.unobserve(wrapper);wrapper.remove()
+          wrappers.delete(id);elements.delete(id);presentations.delete(id);wrapper=undefined
+        }
+      }
+      if(!wrapper){
+        wrapper=createRow(row);wrappers.set(id,wrapper)
+        presentations.set(id,nextPresentation??presentation(row));observer?.observe(wrapper)
+      }
+      if(reconcile){
+        const control=elements.get(id)!,tabIndex=id===focused?0:-1
+        if(control.tabIndex!==tabIndex)control.tabIndex=tabIndex
+      }
+      if(virtual){const position=offsets[index]+'px';if(wrapper.style.insetBlockStart!==position)wrapper.style.insetBlockStart=position}
       if(wrapper!==cursor)window.insertBefore(wrapper,cursor)
       cursor=wrapper.nextSibling
     }
@@ -279,7 +298,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(status){restoreAttribute(status,'role',statusRole);status.hidden=statusHidden??false;status.textContent=statusText??null;mountedStatus.delete(status)}
     for(const [name,value] of rootAttributes)restoreAttribute(root,name,value)
     if(!hadListClass)root.classList.remove('palm-ui-tree__list')
-    window.remove();elements.clear();wrappers.clear();heights.clear();mountedTrees.delete(root)
+    window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();mountedTrees.delete(root)
   }
   mountedTrees.add(root);if(search)mountedSearch.add(search);if(status)mountedStatus.add(status)
   try{
