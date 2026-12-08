@@ -303,6 +303,8 @@ test('native tree check updates keep the focused node and untouched rows',async(
 
 test('native tree structural updates retain unrelated rows',async({page})=>{
  const root=page.locator('#tree'),parent=root.getByRole('treeitem',{name:'Parent',exact:true}),other=root.getByRole('treeitem',{name:'Other',exact:true})
+ await page.evaluate(()=>tree.setExpanded([]))
+ await expect(parent).toHaveAttribute('aria-expanded','false')
  await other.evaluate(el=>el.dataset.identity='retained')
  await parent.focus();await page.keyboard.press('ArrowRight')
  await expect(parent).toHaveAttribute('aria-expanded','true')
