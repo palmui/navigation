@@ -52,6 +52,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   if(options.underlineOrigin)root.setAttribute('data-underline-origin',options.underlineOrigin)
   let mode=options.mode??'popover',open:string|null=null,destroyed=false
   let value=options.value??null,currentPath=options.currentPath,hovered:string|null=null,frame:number|undefined
+  let lastIndicatorTarget:HTMLElement|undefined
   const view=root.ownerDocument.defaultView
   const actions=new Map(items.map(item=>[item.value,[...item.panel?.querySelectorAll<HTMLElement>('[data-nav-value]')??[]]]))
   const href=(element:HTMLElement)=>element.getAttribute('data-nav-href')??element.getAttribute('href')??undefined
@@ -68,10 +69,13 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   function measure(){
     frame=undefined;if(destroyed||!marker||!track)return
     const target=itemFor(indicatorValue())?.trigger
-    const rect=mode==='popover'&&(indicator==='pill'||indicator==='underline')&&target?measureIndicatorRect(track,target):null
+    // Keep the last measured target while fading out; remeasure on layout changes.
+    const measuredTarget=target??lastIndicatorTarget
+    const rect=mode==='popover'&&(indicator==='pill'||indicator==='underline')&&measuredTarget?measureIndicatorRect(track,measuredTarget):null
+    lastIndicatorTarget=rect?measuredTarget:undefined
+    marker.toggleAttribute('data-indicator-hidden',!target||!rect)
+    if(rect)for(const [name,n] of Object.entries(rect))marker.style.setProperty('--palm-nav-'+name,n+'px')
     marker.hidden=!rect
-    if(!rect)return
-    for(const [name,n] of Object.entries(rect))marker.style.setProperty('--palm-nav-'+name,n+'px')
   }
   function scheduleIndicator(){if(view&&marker&&frame===undefined)frame=view.requestAnimationFrame(measure)}
   function renderActive(){
@@ -129,7 +133,9 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   }
   function setMode(next:'popover'|'inline'){
     if(destroyed||mode===next)return
-    change(null);hovered=null;mode=next;root.toggleAttribute('data-native-inline',mode==='inline')
+    change(null);hovered=null;mode=next;lastIndicatorTarget=undefined
+    if(marker)marker.hidden=true
+    root.toggleAttribute('data-native-inline',mode==='inline')
     for(const item of items)if(item.panel){
       if(mode==='inline')item.panel.removeAttribute('popover');else item.panel.setAttribute('popover','manual')
       for(const name of ['left','top','width','height','max-height','visibility','--palm-anchored-content-max-height'])item.panel.style.removeProperty(name)
@@ -216,7 +222,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   }
   cleanup.push(listenOutside(root,()=>{hovered=null;change(null,false,true);renderActive()}))
   if(marker&&track){
-    marker.setAttribute('aria-hidden','true')
+    marker.setAttribute('aria-hidden','true');marker.hidden=true
     if(view?.ResizeObserver){
       const observer=new view.ResizeObserver(scheduleIndicator);observer.observe(track)
       for(const item of items)observer.observe(item.trigger)
@@ -225,5 +231,5 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   }
   if(options.open!==undefined)change(options.open)
   renderActive()
-  return {get open(){return open},get value(){return value},get activeValue(){return active()},setOpen(value){change(value)},setValue,setCurrentPath(path){if(!destroyed){currentPath=path;renderActive()}},setMode,destroy(){if(destroyed)return;change(null);destroyed=true;cancel();release();if(frame!==undefined)view?.cancelAnimationFrame(frame);for(const dispose of cleanup)dispose()}}
+  return {get open(){return open},get value(){return value},get activeValue(){return active()},setOpen(value){change(value)},setValue,setCurrentPath(path){if(!destroyed){currentPath=path;renderActive()}},setMode,destroy(){if(destroyed)return;change(null);destroyed=true;cancel();release();if(frame!==undefined)view?.cancelAnimationFrame(frame);if(marker)marker.hidden=true;lastIndicatorTarget=undefined;for(const dispose of cleanup)dispose()}}
 }

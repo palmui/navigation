@@ -116,6 +116,38 @@ test('native navigation selects active routes and measures shared indicator agai
   await page.evaluate(()=>menu.setMode('inline'));await expect(marker).toBeHidden()
 })
 
+test('native shared indicator fades without losing geometry and slides from the previous hover',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const root=page.locator('#menu'),marker=root.locator('#menu-indicator'),about=root.locator('#about'),docs=root.locator('#docs'),outside=page.locator('#outside')
+  await root.evaluate(el=>el.style.setProperty('--palm-nav-menu-motion-duration','400ms'))
+  await page.evaluate(()=>menu.setValue(null))
+  await about.hover()
+  await expect(marker).toHaveCSS('opacity','1')
+  const geometry=()=>marker.evaluate(el=>['x','y','width','height'].map(key=>el.style.getPropertyValue('--palm-nav-'+key)))
+  const previous=await geometry()
+  await outside.hover()
+  await expect(marker).toHaveCSS('opacity','0')
+  await expect(marker).toHaveAttribute('data-indicator-hidden','')
+  await expect(marker).not.toHaveAttribute('hidden')
+  expect(await geometry()).toEqual(previous)
+  expect(await root.locator('[data-active], [aria-current="page"]').count()).toBe(0)
+  await marker.evaluate(el=>{
+    el.dataset.transitions=''
+    el.addEventListener('transitionrun',event=>{el.dataset.transitions+=event.propertyName+' '})
+  })
+  await docs.hover()
+  await expect(marker).toHaveCSS('opacity','1')
+  await expect.poll(()=>marker.getAttribute('data-transitions')).toContain('transform')
+  await expect.poll(async()=>{const a=await marker.boundingBox(),b=await docs.boundingBox();return a&&b?Math.abs(a.x-b.x)+Math.abs(a.width-b.width):Infinity}).toBeLessThan(1)
+  expect(await geometry()).not.toEqual(previous)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await outside.hover()
+  await expect(marker).toHaveCSS('opacity','0')
+  expect(await marker.evaluate(el=>el.getAnimations().length)).toBe(0)
+  await page.evaluate(()=>menu.setMode('inline'))
+  await expect(marker).toBeHidden()
+})
+
 test('native tabs animate actual content, preserve panel DOM and honor reduced motion',async({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'})
   const first=page.locator('#ta'),last=page.locator('#tc'),panel=page.locator('#pc')
