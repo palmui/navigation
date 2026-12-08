@@ -60,6 +60,13 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   const active=()=>effectiveMenuValue(models,currentPath,value)
   let timer:ReturnType<typeof setTimeout>|undefined,positioner:Positioner|undefined,lastClosed=-Infinity
   const cleanup:(()=>void)[]=[]
+  let stopOutside:(()=>void)|undefined,outsideTree:Node|undefined
+  function ensureOutside(){
+    const tree=root.isConnected?root.getRootNode():undefined
+    if(outsideTree===tree&&stopOutside)return
+    stopOutside?.();stopOutside=undefined;outsideTree=tree
+    if(tree)stopOutside=listenOutside(root,()=>{hovered=null;change(null,false,true);renderActive()})
+  }
   const itemFor=(value:string|null)=>items.find(item=>item.value===value)
   const enabled=()=>items.filter(item=>available(item.trigger))
   function indicatorValue(){
@@ -119,6 +126,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   }
   function change(value:string|null,restore=false,notify=false){
     cancel();if(destroyed)return
+    ensureOutside()
     const next=itemFor(value)
     if(value!==null&&(!next?.panel||next.trigger.matches(':disabled,[aria-disabled="true"]')))return
     if(open===value)return
@@ -204,7 +212,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     }
     const click=(event:MouseEvent)=>{if(event.defaultPrevented||!available(trigger)||modifiedLink(trigger,event))return;if(panel)change(open===item.value?null:item.value,false,true);else{change(null,false,true);select(item.value,event)}}
     const key=(event:KeyboardEvent)=>triggerKey(event,item)
-    const enter=(event:PointerEvent)=>{if(mode!=='popover'||event.pointerType!=='mouse')return;cancel();if(!available(trigger)){hovered=null;renderActive();return}if(panel){hovered=item.value;renderActive();schedule(item,event)}else{change(null,false,true);hovered=item.value;renderActive()}}
+    const enter=(event:PointerEvent)=>{if(mode!=='popover'||event.pointerType!=='mouse')return;ensureOutside();cancel();if(!available(trigger)){hovered=null;renderActive();return}if(panel){hovered=item.value;renderActive();schedule(item,event)}else{change(null,false,true);hovered=item.value;renderActive()}}
     trigger.addEventListener('click',click);trigger.addEventListener('keydown',key);trigger.addEventListener('pointerenter',enter);trigger.addEventListener('pointerleave',leave)
     cleanup.push(()=>{trigger.removeEventListener('click',click);trigger.removeEventListener('keydown',key);trigger.removeEventListener('pointerenter',enter);trigger.removeEventListener('pointerleave',leave)})
     if(panel){
@@ -220,7 +228,8 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
       cleanup.push(()=>{panel.removeEventListener('keydown',panelKeydown);panel.removeEventListener('click',panelClick);panel.removeEventListener('pointerenter',cancel);panel.removeEventListener('pointerleave',leave)})
     }
   }
-  cleanup.push(listenOutside(root,()=>{hovered=null;change(null,false,true);renderActive()}))
+  ensureOutside()
+  cleanup.push(()=>{stopOutside?.();stopOutside=undefined;outsideTree=undefined})
   if(marker&&track){
     marker.setAttribute('aria-hidden','true');marker.hidden=true
     if(view?.ResizeObserver){

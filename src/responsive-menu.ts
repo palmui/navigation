@@ -65,6 +65,13 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
   let mobile=false,mobileOpen=false,firstMobile=true,destroyed=false,silent=false
   let dialogBinding:DialogBinding|undefined,unsubscribe:(()=>void)|undefined,observer:ResizeObserver|undefined
   const cleanups:(()=>void)[]=[]
+  let stopOutside:(()=>void)|undefined,outsideTree:Node|undefined
+  function syncOutside(){
+    const tree=!destroyed&&root.isConnected&&mobile&&mode==='inline'&&mobileOpen?root.getRootNode():undefined
+    if(outsideTree===tree&&stopOutside)return
+    stopOutside?.();stopOutside=undefined;outsideTree=tree
+    if(tree)stopOutside=listenOutsideInteraction([root],()=>setMobile(false,true))
+  }
   const menu=mountNavMenu(root,items,{...options,mode:'popover',open:null,onSelect(value,event){
     options.onSelect?.(value,event)
     const action=(event.target as Element|null)?.closest?.<HTMLElement>('[data-close-on-select]')
@@ -87,10 +94,10 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     inlineHost.hidden=!mobile||mode!=='inline'||!mobileOpen
   }
   function publish(next:boolean,notify:boolean){
-    if(mobileOpen===next){updateToggle();return}
+    if(mobileOpen===next){updateToggle();syncOutside();return}
     mobileOpen=next
     if(!next)menu.setOpen(null)
-    updateToggle()
+    updateToggle();syncOutside()
     if(notify&&!destroyed)options.onMobileOpenChange?.(next)
   }
   function setMobile(next:boolean,notify=false){
@@ -109,6 +116,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
   }
   function refresh(){
     if(destroyed)return
+    syncOutside()
     const width=root.getBoundingClientRect().width
     if(width<=0)return
     // Identical strict, fractional border-box breakpoint as the Vue adapter.
@@ -124,7 +132,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       try{dialogBinding?.controller.forceClose('native')}finally{silent=previous}
       mobileOpen=false
       originalParent.insertBefore(content,nextSibling?.parentNode===originalParent?nextSibling:null)
-      mobile=false;menu.setMode('popover');updateToggle()
+      mobile=false;menu.setMode('popover');updateToggle();syncOutside()
       if(hadFocus)items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
     }else{
       mobile=true;menu.setMode('inline')
@@ -162,7 +170,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     }
     toggle.addEventListener('click',click);root.addEventListener('keydown',key)
     cleanups.push(()=>{toggle.removeEventListener('click',click);root.removeEventListener('keydown',key)})
-    cleanups.push(listenOutsideInteraction([root],()=>{if(mobile&&mode==='inline'&&mobileOpen)setMobile(false,true)}))
+    cleanups.push(()=>{stopOutside?.();stopOutside=undefined;outsideTree=undefined})
     if(view.ResizeObserver){observer=new view.ResizeObserver(refresh);observer.observe(root)}
     else{view.addEventListener('resize',refresh);cleanups.push(()=>view.removeEventListener('resize',refresh))}
     updateToggle();refresh()

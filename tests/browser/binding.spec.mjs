@@ -402,3 +402,29 @@ test('native large tree bounds rendering and navigates to empty, distant and fil
  expect(result.scroll).toBeGreaterThan(100000);
  for(const key of ['initial','atEnd','pinned'])expect(result[key],key).toBeLessThan(60);
 });
+
+for (const mode of ['open','closed']) {
+ test('detached responsive navigation can mount before insertion in '+mode+' roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountResponsiveNavMenu}=await import('/dist/index.js');
+   const outer=document.createElement('div');document.body.prepend(outer);const tree=outer.attachShadow({mode});
+   const root=document.createElement('nav'),desktopHost=document.createElement('div'),content=document.createElement('div'),toggle=document.createElement('button'),inlineHost=document.createElement('div');
+   const trigger=document.createElement('button'),panel=document.createElement('div'),body=document.createElement('div'),action=document.createElement('button'),outside=document.createElement('button');
+   root.style.width='280px';inlineHost.id='inline';trigger.id='nav-trigger';panel.id='nav-panel';toggle.textContent='Menu';trigger.textContent='Section';action.textContent='Action';outside.textContent='Other';
+   body.append(action);panel.append(body);content.append(trigger,panel);desktopHost.append(content);root.append(desktopHost,toggle,inlineHost);
+   const binding=mountResponsiveNavMenu({root,desktopHost,content,toggle,inlineHost},[{value:'section',trigger,panel,content:body}],{mobileMode:'inline',mobileBreakpoint:600});
+   try{
+    const detached=!root.isConnected;
+    tree.append(root,outside);binding.refresh();toggle.click();trigger.click();
+    const opened=binding.mobile&&binding.mobileOpen&&binding.open==='section';
+    action.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+    const internal=binding.mobileOpen&&binding.open==='section';
+    outside.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+    const closed=!binding.mobileOpen&&binding.open===null;
+    toggle.click();trigger.click();binding.destroy();
+    return {detached,opened,internal,closed,restored:content.parentElement===desktopHost};
+   }finally{binding.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({detached:true,opened:true,internal:true,closed:true,restored:true});
+ });
+}

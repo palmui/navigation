@@ -28,19 +28,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmui/core
-          ref: fe21e37600905337e6907fd28db97ca6b5f46da3
+          ref: 6cccb46ab446cd7aa70cd6aee1bdf8d9ae994f05
           path: .dependencies/core
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmui/popover
-          ref: 00322b916e91dbfe2f2c6c326229ac57f51ae604
+          ref: 1d68b73ed6007c39831337594aead4e640e8e11a
           path: .dependencies/popover
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmui/modal
-          ref: 5990010869cee26acc428ae4286193e53f81a1f2
+          ref: 02b17e9e0f355e00ecd36267352bb477116dcccd
           path: .dependencies/modal
           persist-credentials: false
       - run: |
