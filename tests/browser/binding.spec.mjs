@@ -349,3 +349,31 @@ test('native tree structural updates retain unrelated rows',async({page})=>{
  await expect(other).toHaveAttribute('data-identity','retained')
  await expect(parent).toBeFocused()
 })
+
+for (const mode of ['open','closed']) {
+ test('tabs, pagination and tree preserve focus in '+mode+' nested shadow roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountTabs,mountPagination,mountTreeView}=await import('/dist/index.js');
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const root=inner.attachShadow({mode});
+   const tabsRoot=document.createElement('div'),tablist=document.createElement('div');
+   const a=document.createElement('button'),b=document.createElement('button'),pa=document.createElement('div'),pb=document.createElement('div'),input=document.createElement('input');
+   a.id='shadow-a';b.id='shadow-b';pa.id='shadow-pa';pb.id='shadow-pb';a.textContent='A';b.textContent='B';
+   tablist.append(a,b);pa.append(input);tabsRoot.append(tablist,pa,pb);
+   const pageRoot=document.createElement('nav'),treeRoot=document.createElement('div');root.append(tabsRoot,pageRoot,treeRoot);
+   const tabs=mountTabs(tabsRoot,tablist,[{value:'a',tab:a,panel:pa},{value:'b',tab:b,panel:pb}],{value:'a',animateContent:false});
+   const pagination=mountPagination(pageRoot,{total:12,page:4,animated:false});
+   const tree=mountTreeView(treeRoot,{nodes:[{id:'p',label:'Parent',children:[{id:'c',label:'Child'}]}],expanded:['p']});
+   try{
+    input.focus();tabs.setValue('b');const tabFocus=root.activeElement===b;
+    pageRoot.querySelector('[aria-label="Page 4"]').focus();pagination.setPage(12);
+    const pageFocus=root.activeElement?.getAttribute('aria-current')==='page';
+    const rows=[...treeRoot.querySelectorAll('[role=treeitem]')];rows[1].focus();tree.setExpanded([]);
+    const treeFocus=root.activeElement?.getAttribute('role')==='treeitem'&&root.activeElement?.textContent.includes('Parent');
+    return {tabFocus,pageFocus,treeFocus};
+   }finally{tabs.destroy();pagination.destroy();tree.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({tabFocus:true,pageFocus:true,treeFocus:true});
+ });
+}

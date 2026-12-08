@@ -61,7 +61,8 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   }
   function render(){
     if(destroyed)return
-    const focused=layout.contains(doc.activeElement)?doc.activeElement as HTMLElement:null
+    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const focused=layout.contains(active)?active as HTMLElement:null
     if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',disabled||page<=1,'previous')
     if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',disabled||page>=total,'next')
     const children:HTMLElement[]=[]
@@ -94,7 +95,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     const status=labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`
     if(announcement.textContent!==status)announcement.textContent=status
     syncChildren(layout,[...children,counter,announcement])
-    if(focused&&(!usable(focused)||doc.activeElement!==focused)){
+    if(focused&&(!usable(focused)||(root.getRootNode() as Document|ShadowRoot).activeElement!==focused)){
       if(usable(focused))focused.focus({preventScroll:true})
       else focusCurrent()
     }

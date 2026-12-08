@@ -1,3 +1,4 @@
+import { listenOutsideInteraction } from '@palmui/core'
 import { mountDialog, type DialogBinding } from '@palmui/modal'
 import { mountNavMenu, type NavMenuElements, type NavMenuOptions } from './menu-binding.js'
 
@@ -40,7 +41,7 @@ const mounted = new WeakSet<HTMLElement>()
 /** Responsive enhancement of caller-owned markup; a single subtree is moved, never cloned. */
 export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entries: readonly NavMenuElements[], options: ResponsiveNavMenuOptions = {}): ResponsiveNavMenuBinding {
   const {root,desktopHost,content,toggle,inlineHost,drawer}=elements
-  const doc=root.ownerDocument,view=doc.defaultView
+  const view=root.ownerDocument.defaultView
   const items=[...entries]
   const mode=options.mobileMode??(drawer?'drawer':'inline')
   if(!view||mounted.has(root)||content.parentElement!==desktopHost||!root.contains(desktopHost)||!root.contains(inlineHost)||!root.contains(toggle)||
@@ -101,7 +102,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
         publish(dialogBinding.controller.getSnapshot().open,notify)
       }finally{silent=previous}
     }else{
-      const restoreFocus=!next&&inlineHost.contains(doc.activeElement)
+      const restoreFocus=!next&&inlineHost.contains((root.getRootNode() as Document|ShadowRoot).activeElement)
       publish(next,notify)
       if(restoreFocus&&!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
     }
@@ -113,7 +114,8 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     // Identical strict, fractional border-box breakpoint as the Vue adapter.
     const next=width<breakpoint
     if(next===mobile)return
-    const hadFocus=content.contains(doc.activeElement)||toggle===doc.activeElement||!!drawer?.dialog.contains(doc.activeElement)
+    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const hadFocus=content.contains(active)||toggle===active||!!drawer?.dialog.contains(active)
     menu.setOpen(null)
     if(!next){
       // A breakpoint crossing is a presentation change, not a close animation.
@@ -137,9 +139,6 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     if(!mobile||mode!=='inline'||!mobileOpen||event.key!=='Escape'||event.defaultPrevented||event.isComposing)return
     event.preventDefault();event.stopPropagation();setMobile(false,true);if(!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
   }
-  function outside(event:Event){
-    if(mobile&&mode==='inline'&&mobileOpen&&!event.composedPath().includes(root))setMobile(false,true)
-  }
   function destroy(){
     if(destroyed)return
     destroyed=true
@@ -162,8 +161,8 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       })
     }
     toggle.addEventListener('click',click);root.addEventListener('keydown',key)
-    doc.addEventListener('pointerdown',outside,true);doc.addEventListener('focusin',outside,true)
-    cleanups.push(()=>{toggle.removeEventListener('click',click);root.removeEventListener('keydown',key);doc.removeEventListener('pointerdown',outside,true);doc.removeEventListener('focusin',outside,true)})
+    cleanups.push(()=>{toggle.removeEventListener('click',click);root.removeEventListener('keydown',key)})
+    cleanups.push(listenOutsideInteraction([root],()=>{if(mobile&&mode==='inline'&&mobileOpen)setMobile(false,true)}))
     if(view.ResizeObserver){observer=new view.ResizeObserver(refresh);observer.observe(root)}
     else{view.addEventListener('resize',refresh);cleanups.push(()=>view.removeEventListener('resize',refresh))}
     updateToggle();refresh()

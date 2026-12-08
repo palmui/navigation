@@ -80,7 +80,8 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function render(){
     if(destroyed)return
     checkStates=checkIndex?.getStates(checked)
-    const hadFocus=window.contains(doc.activeElement),retryFocus=(doc.activeElement as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
+    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
     const available=enabled(),availableIds=new Set(available.map(row=>row.node.id))
     while(focused!==undefined&&!availableIds.has(focused)){focused=parents.get(focused)??undefined}

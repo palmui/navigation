@@ -151,7 +151,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(mode!=='popover'||event.pointerType!=='mouse')return
     const target=event.relatedTarget
     if(target instanceof root.ownerDocument.defaultView!.Node&&(items.some(item=>item.trigger.contains(target))||itemFor(open)?.panel?.contains(target)))return
-    if(itemFor(open)?.panel?.contains(root.ownerDocument.activeElement))return
+    if(itemFor(open)?.panel?.contains((root.getRootNode() as Document|ShadowRoot).activeElement))return
     hovered=null;renderActive()
     cancel();timer=setTimeout(()=>{timer=undefined;change(null,false,true)},delay(options.closeDelay,150))
   }

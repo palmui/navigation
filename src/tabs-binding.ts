@@ -45,7 +45,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     if(destroyed)return
     tablist.setAttribute('role','tablist')
     const stop=tabStop(records(),value??'')
-    const focused=root.ownerDocument.activeElement
+    const focused=(root.getRootNode() as Document|ShadowRoot).activeElement
     const hiding=items.find(x=>x.value!==value&&x.panel.contains(focused))
     for(const [index,{tab,panel,value:key}] of items.entries()){
       const selected=key===value
