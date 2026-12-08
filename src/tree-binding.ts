@@ -97,6 +97,22 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     }
     scheduleLoads()
   }
+  function renderSelection(){
+    if(destroyed)return
+    if(mode==='check')checkStates=checkIndex?.getStates(checked)
+    for(const [id,control] of elements){
+      if(mode==='single'||mode==='multiple'){
+        const state=String(selected.has(id))
+        if(control.getAttribute('aria-selected')!==state)control.setAttribute('aria-selected',state)
+      }else if(mode==='check'){
+        const state=checkStates?.get(id)??'false'
+        if(control.getAttribute('aria-checked')===state)continue
+        control.setAttribute('aria-checked',state)
+        const box=control.querySelector('.palm-ui-tree__check')
+        if(box)box.replaceChildren(...(state==='false'?[]:[createNavigationGlyph(doc,state==='true'?'check':'minus',14)]))
+      }
+    }
+  }
   function createRow(row:TreeRow):HTMLElement{
   const item=doc.createElement('div');item.className='palm-ui-tree__item';item.setAttribute('role','presentation')
   const control=doc.createElement('div');control.className='palm-ui-tree__row';control.setAttribute('role','treeitem');control.dataset.treeKey=row.node.id;control.style.setProperty('--palm-ui-tree-depth',String(row.level-1))
@@ -214,8 +230,8 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function expand(row:TreeRow,open:boolean){if(destroyed||query||!row.branch||row.node.disabled||expanded.has(row.node.id)===open)return;if(open)expanded.add(row.node.id);else expanded.delete(row.node.id);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onExpandedChange?.([...expanded])}
   function select(row:TreeRow){
     const key=row.node.id;if(destroyed||row.node.disabled)return
-    if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
-    else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
+    if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
+    else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
   }
   function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return virtual&&id!==undefined?rows[indices.get(id)??-1]:rows.find(row=>elements.get(row.node.id)===target)}
   function activate(row:TreeRow){if(mode==='none'&&row.branch)expand(row,!row.expanded);else select(row);if(!destroyed)options.onActivate?.(row.node)}
@@ -276,5 +292,5 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     search?.addEventListener('input',searchChanged);search?.addEventListener('keydown',searchKey)
     render()
   }catch(error){destroy();throw error}
-  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;render()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;render()}},setQuery,retry,destroy}
+  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;renderSelection()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;renderSelection()}},setQuery,retry,destroy}
 }
