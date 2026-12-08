@@ -77,3 +77,40 @@ export function selectableLeaves<T extends TreeNode>(nodes: readonly T[], childr
   })
   return leaves
 }
+
+export type TreeCheckState = 'true' | 'false' | 'mixed'
+
+/** Linear-space index. Materialize descendants only when a subtree is toggled. */
+export function createTreeCheckIndex<T extends TreeNode>(nodes:readonly T[],childrenFor:TreeChildren<T>){
+  type Group={readonly children:readonly string[];readonly total:number}
+  const groups=new Map<string,Group>()
+  visitPostOrder(nodes,childrenFor,(node,children)=>{
+    if(node.disabled){groups.set(node.id,{children:[],total:0});return}
+    const keys=children.map(child=>child.id)
+    const total=keys.length?keys.reduce((sum,key)=>sum+groups.get(key)!.total,0):1
+    groups.set(node.id,{children:keys,total})
+  })
+  function getLeaves(id:string):string[]{
+    const result:string[]=[],stack=[id]
+    while(stack.length){
+      const key=stack.pop()!,group=groups.get(key)
+      if(!group?.total)continue
+      if(!group.children.length){result.push(key);continue}
+      for(let i=group.children.length-1;i>=0;i--)stack.push(group.children[i]!)
+    }
+    return result
+  }
+  function getStates(checked:ReadonlySet<string>):ReadonlyMap<string,TreeCheckState>{
+    const counts=new Map<string,number>(),states=new Map<string,TreeCheckState>()
+    // Post-order insertion ensures child counts are available before parents.
+    for(const [key,group] of groups){
+      const count=!group.total?0:group.children.length
+        ?group.children.reduce((sum,child)=>sum+counts.get(child)!,0)
+        :Number(checked.has(key))
+      counts.set(key,count)
+      states.set(key,count===0?'false':count===group.total?'true':'mixed')
+    }
+    return states
+  }
+  return {getLeaves,getStates}
+}

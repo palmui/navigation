@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pageCount, clampPage, paginationItems, pageKey, tabStop, nextTab, filterTree, visibleTreeRows, selectableLeaves, activeMenuRoot, effectiveMenuValue, openMenuItem } from '../dist/index.js'
+import { pageCount, clampPage, paginationItems, pageKey, tabStop, nextTab, filterTree, visibleTreeRows, selectableLeaves, createTreeCheckIndex, activeMenuRoot, effectiveMenuValue, openMenuItem } from '../dist/index.js'
 test('pagination is bounded, supports large counts and never duplicates page numbers', () => {
   assert.equal(pageCount(Infinity), 0)
   assert.equal(clampPage(NaN, 5), 1)
@@ -64,4 +64,25 @@ test('featured menu entries participate in current route and root selection',()=
   const items=[{value:'parent',panel:{groups:[],featured:{value:'featured',href:'/feature'}}}]
   assert.equal(effectiveMenuValue(items,'/feature',null),'featured')
   assert.equal(activeMenuRoot(items,'featured'),items[0])
+})
+
+test('tree check index preserves disabled subtrees and leaf order',()=>{
+ const nodes=[{id:'p',label:'Parent',children:[{id:'a',label:'A'},{id:'d',label:'Disabled',disabled:true,children:[{id:'x',label:'X'}]},{id:'b',label:'B'}]}]
+ const index=createTreeCheckIndex(nodes,n=>n.children)
+ const legacy=selectableLeaves(nodes,n=>n.children)
+ for(const [id,keys] of legacy)assert.deepEqual(index.getLeaves(id),keys)
+ const states=index.getStates(new Set(['a','x']))
+ assert.equal(states.get('p'),'mixed');assert.equal(states.get('d'),'false');assert.equal(states.get('x'),'true')
+ assert.equal(index.getStates(new Set(['a','b'])).get('p'),'true')
+ assert.deepEqual(index.getLeaves('missing'),[])
+})
+test('tree check index handles a deep branching tree without quadratic leaf arrays',()=>{
+ let node={id:'leaf',label:'leaf'}
+ for(let i=0;i<12000;i++)node={id:'branch'+i,label:'branch',children:[node,{id:'side'+i,label:'side'}]}
+ const index=createTreeCheckIndex([node],n=>n.children)
+ assert.equal(index.getLeaves(node.id).length,12001)
+ const states=index.getStates(new Set(['leaf']))
+ assert.equal(states.size,24001);assert.equal(states.get(node.id),'mixed')
+ const cyclic={id:'cycle',label:'cycle'};cyclic.children=[cyclic]
+ assert.throws(()=>createTreeCheckIndex([cyclic],n=>n.children),TypeError)
 })

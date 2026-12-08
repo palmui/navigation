@@ -1,4 +1,4 @@
-import { filterTree, selectableLeaves, visibleTreeRows, type TreeNode, type TreeRow } from './tree.js'
+import { filterTree, createTreeCheckIndex, visibleTreeRows, type TreeCheckState, type TreeNode, type TreeRow } from './tree.js'
 import { createTreeLoader, type TreeLoadChildren } from './tree-loader.js'
 import { treeOffsets, treeIndexAt, treeWindowIndices } from './tree-window.js'
 import { createNavigationGlyph } from './glyphs.js'
@@ -39,10 +39,10 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       let checkedChanged=false
       if(state==='loaded'){
         const wasChecked=mode==='check'&&checked.has(node.id)
-        leaves=selectableLeaves(nodes,children)
+        if(mode==='check')checkIndex=createTreeCheckIndex(nodes,children)
         if(wasChecked&&children(node)?.length){
           checked.delete(node.id)
-          for(const id of leaves.get(node.id)??[])checked.add(id)
+          for(const id of checkIndex?.getLeaves(node.id)??[])checked.add(id)
           checkedChanged=true
         }
       }
@@ -53,7 +53,8 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     onError(node,error){options.onLoadError?.(node,error)},
   })
   const children=loader.children
-  let leaves=selectableLeaves(nodes,children)
+  let checkIndex=mode==='check'?createTreeCheckIndex(nodes,children):undefined
+  let checkStates:ReadonlyMap<string,TreeCheckState>|undefined
   const keys=(list:readonly string[])=>new Set(list.filter(key=>loader.has(key)))
   let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
   let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,rows:TreeRow[]=[]
@@ -73,10 +74,11 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   if(mode==='multiple'||mode==='check')root.setAttribute('aria-multiselectable','true');else root.removeAttribute('aria-multiselectable')
   if(search&&root.id)search.setAttribute('aria-controls',root.id)
   if(status)status.setAttribute('role','status')
-  function checkedState(node:TreeNode){const group=leaves.get(node.id)??[];const count=group.filter(id=>checked.has(id)).length;return count>0?(count===group.length?'true':'mixed'):'false'}
+  function checkedState(node:TreeNode){return checkStates?.get(node.id)??'false'}
   function enabled(){return rows.filter(row=>!row.node.disabled)}
   function render(){
     if(destroyed)return
+    checkStates=checkIndex?.getStates(checked)
     const hadFocus=window.contains(doc.activeElement),retryFocus=(doc.activeElement as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
     const available=enabled(),availableIds=new Set(available.map(row=>row.node.id))
@@ -212,7 +214,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function expand(row:TreeRow,open:boolean){if(destroyed||query||!row.branch||row.node.disabled||expanded.has(row.node.id)===open)return;if(open)expanded.add(row.node.id);else expanded.delete(row.node.id);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onExpandedChange?.([...expanded])}
   function select(row:TreeRow){
     const key=row.node.id;if(destroyed||row.node.disabled)return
-    if(mode==='check'){const group=leaves.get(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
+    if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
     else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
   }
   function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return virtual&&id!==undefined?rows[indices.get(id)??-1]:rows.find(row=>elements.get(row.node.id)===target)}
