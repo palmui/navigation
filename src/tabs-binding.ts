@@ -1,3 +1,4 @@
+import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { measureIndicatorRect, revealHorizontalTarget } from './indicator.js'
 import { nextTab, tabStop } from './tabs.js'
 import { createContentMotion } from './content-motion.js'
@@ -45,7 +46,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     if(destroyed)return
     tablist.setAttribute('role','tablist')
     const stop=tabStop(records(),value??'')
-    const focused=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const focused=activeElementInTree(root)
     const hiding=items.find(x=>x.value!==value&&x.panel.contains(focused))
     for(const [index,{tab,panel,value:key}] of items.entries()){
       const selected=key===value
@@ -55,7 +56,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     const index=items.findIndex(item=>item.value===value),selected=items[index]
     motion.update(selected?.content??selected?.panel.querySelector<HTMLElement>('.palm-ui-tabs__content')??selected?.panel??null,value,index,options.animateContent??true)
     schedule()
-    if(hiding){
+    if(hiding&&!destroyed&&canRestoreFocus(root,focused??undefined)){
       const target=items[stop]?.tab
       if(target)target.focus({preventScroll:true})
       else{if(!tablist.hasAttribute('tabindex'))tablist.tabIndex=-1;tablist.focus({preventScroll:true})}
@@ -70,8 +71,9 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
       if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
       const next=nextTab(records(),item.value,event.key,view?.getComputedStyle(tablist).direction==='rtl')
       if(!next)return
+      const focused=activeElementInTree(root)
       event.preventDefault();activate(next)
-      if(!destroyed&&value===next.value&&!next.tab.matches(':disabled'))next.tab.focus()
+      if(!destroyed&&value===next.value&&!next.tab.matches(':disabled')&&canRestoreFocus(root,focused??undefined))next.tab.focus()
     }
     item.tab.addEventListener('click',click);item.tab.addEventListener('keydown',key)
     cleanup.push(()=>{item.tab.removeEventListener('click',click);item.tab.removeEventListener('keydown',key)})
