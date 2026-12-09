@@ -28,7 +28,9 @@ async function measure(page,scenario,parameters={}){
     return {id:Number(element.querySelector('[data-tree-key]').dataset.treeKey),top:rect.top-bounds.top,bottom:rect.bottom-bounds.top,height:rect.height};
    });
    const error=Math.max(0,...rows.slice(1).map((row,i)=>row.id===rows[i].id+1?Math.abs(row.top-rows[i].bottom):0));
-   return {error,height:rows[0]?.height,rows:rows.length,first:rows.find(row=>row.bottom>0&&row.top<bounds.height)?.id,scroll:root.scrollTop};
+   const visible=rows.filter(row=>row.bottom>0&&row.top<bounds.height);
+   return {error,height:rows[0]?.height,rows:rows.length,first:visible[0]?.id,scroll:root.scrollTop,
+     visible,viewport:bounds.height};
   }
   try{
    if(scenario==='padding'){
@@ -52,9 +54,26 @@ async function measure(page,scenario,parameters={}){
  },{scenario,parameters});
 }
 
+function expectViewportCoverage(result){
+ // A missing row must not be hidden by excluding nonconsecutive pairs
+ // from the geometric gap measurement. The visible interval is contiguous.
+ expect(result.visible.length).toBeGreaterThan(0);
+ expect(result.visible[0].top).toBeLessThanOrEqual(.02);
+ expect(result.visible.at(-1).bottom).toBeGreaterThanOrEqual(result.viewport-.02);
+ for(const [index,row] of result.visible.entries()){
+  expect(row.height).toBeGreaterThan(0);
+  expect(Number.isFinite(row.height)).toBe(true);
+  if(index){
+   expect(row.id).toBe(result.visible[index-1].id+1);
+   expect(Math.abs(row.top-result.visible[index-1].bottom)).toBeLessThanOrEqual(.02);
+  }
+ }
+}
+
 for(const scale of [.75,1,1.25,1.5,2])for(const rowHeight of [56,56.0625,80.375]){
  test(`virtual rows remain contiguous at scale ${scale} and CSS height ${rowHeight}`,async({page})=>{
   const result=await measure(page,'geometry',{scale,rowHeight,viewport:1120});
+  expectViewportCoverage(result);
   expect(result.rows).toBeGreaterThan(10);
   expect(result.height).toBeCloseTo(scale*rowHeight,3);
   // One CSS layout quantization step, not a visual regression tolerance.
@@ -63,6 +82,7 @@ for(const scale of [.75,1,1.25,1.5,2])for(const rowHeight of [56,56.0625,80.375]
 }
 test('shrinking a measured row preserves its visible scroll anchor',async({page})=>{
  const result=await measure(page,'shrink',{rowHeight:120});
+ expectViewportCoverage(result.before);expectViewportCoverage(result.after);
  expect(result.before).toMatchObject({first:0,scroll:110});
  expect(result.after).toMatchObject({first:0,height:40});
  expect(result.after.scroll).toBeLessThan(40);
@@ -70,12 +90,16 @@ test('shrinking a measured row preserves its visible scroll anchor',async({page}
 });
 test('border-box changes are measured even when content size is unchanged',async({page})=>{
  const result=await measure(page,'padding');
+ expectViewportCoverage(result);
  expect(result.height).toBe(66.5);
  expect(result.error).toBeLessThanOrEqual(.02);
 });
 test('returning to offscreen rows after a width change uses current geometry',async({page})=>{
  const result=await measure(page,'width');
+ expectViewportCoverage(result);
  expect(result.height).toBe(96);
+ expect(result.scroll).toBeGreaterThan(1000);
+ expect(result.first).toBeGreaterThan(0);
  expect(result.error).toBeLessThanOrEqual(.02);
  expect(result.rows).toBeLessThan(30);
 });
