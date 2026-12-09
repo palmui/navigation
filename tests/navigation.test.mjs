@@ -13,19 +13,44 @@ test('pagination is bounded, supports large counts and never duplicates page num
     const numbers = entries.filter(n=>typeof n==='number')
     assert.equal(new Set(numbers).size,numbers.length)
     assert.ok(entries.length<=7)
-    if(total) assert.ok(numbers.includes(clampPage(page,total)))
+    if(!total){assert.deepEqual(entries,[]);continue}
+    const current=Math.max(1,Math.min(total,page))
+    assert.ok(numbers.includes(current))
+    assert.equal(numbers[0],1);assert.equal(numbers.at(-1),total)
+    assert.ok(numbers.every((n,i)=>Number.isInteger(n)&&n>=1&&n<=total&&(i===0||n>numbers[i-1])))
+    if(total<=7)assert.deepEqual(entries,Array.from({length:total},(_,i)=>i+1))
+    else{
+      assert.equal(entries.length,7)
+      for(const gap of ['start-gap','end-gap']){
+        const i=entries.indexOf(gap)
+        if(i!==-1)assert.ok(typeof entries[i-1]==='number'&&typeof entries[i+1]==='number'&&entries[i+1]-entries[i-1]>1)
+      }
+      for(let i=1;i<entries.length;i++)if(typeof entries[i]==='number'&&typeof entries[i-1]==='number')assert.equal(entries[i]-entries[i-1],1)
+    }
   }
   assert.equal(paginationItems(Number.MAX_SAFE_INTEGER, 100).length,7)
   assert.equal(pageKey('ArrowRight', 2, 5, true), 1)
   assert.equal(pageKey('Home', 4, 5), 1)
 })
 test('tabs skip disabled, wrap and handle RTL and missing selection', () => {
-  const items = [{value:'a'}, {value:'b',disabled:true}, {value:'c'}]
+  const items = [{value:'a'}, {value:'b',disabled:true}, {value:'c'}, {value:'d'}]
   assert.equal(tabStop(items,'b'),0)
-  assert.equal(nextTab(items,'a','ArrowRight').value,'c')
-  assert.equal(nextTab(items,'a','ArrowLeft').value,'c')
-  assert.equal(nextTab(items,'missing','ArrowLeft').value,'c')
-  assert.equal(nextTab(items,'a','ArrowRight',true).value,'c')
+  assert.equal(tabStop(items,'missing'),0)
+  assert.equal(tabStop(items,'d'),3)
+  assert.equal(tabStop([items[1]],'b'),-1)
+  const enabled=[items[0],items[2],items[3]]
+  for(const [rtl,key,expected] of [
+    [false,'ArrowRight',[items[2],items[3],items[0]]],
+    [false,'ArrowLeft',[items[3],items[0],items[2]]],
+    [true,'ArrowRight',[items[3],items[0],items[2]]],
+    [true,'ArrowLeft',[items[2],items[3],items[0]]],
+  ]){
+    enabled.forEach((item,index)=>assert.equal(nextTab(items,item.value,key,rtl),expected[index],key+' '+rtl))
+  }
+  assert.equal(nextTab(items,'missing','ArrowLeft'),items[3])
+  assert.equal(nextTab(items,'missing','ArrowRight'),items[0])
+  assert.equal(nextTab(items,'c','Home'),items[0])
+  assert.equal(nextTab(items,'c','End'),items[3])
   assert.equal(nextTab([items[1]],'b','Home'),undefined)
   assert.equal(nextTab(items,'a','Escape'),undefined)
 })
@@ -69,11 +94,14 @@ test('featured menu entries participate in current route and root selection',()=
 test('tree check index preserves disabled subtrees and leaf order',()=>{
  const nodes=[{id:'p',label:'Parent',children:[{id:'a',label:'A'},{id:'d',label:'Disabled',disabled:true,children:[{id:'x',label:'X'}]},{id:'b',label:'B'}]}]
  const index=createTreeCheckIndex(nodes,n=>n.children)
+ const expected={a:['a'],x:['x'],d:[],b:['b'],p:['a','b']}
  const legacy=selectableLeaves(nodes,n=>n.children)
- for(const [id,keys] of legacy)assert.deepEqual(index.getLeaves(id),keys)
+ assert.deepEqual(Object.fromEntries(legacy),expected)
+ for(const [id,keys] of Object.entries(expected))assert.deepEqual(index.getLeaves(id),keys)
  const states=index.getStates(new Set(['a','x']))
- assert.equal(states.get('p'),'mixed');assert.equal(states.get('d'),'false');assert.equal(states.get('x'),'true')
- assert.equal(index.getStates(new Set(['a','b'])).get('p'),'true')
+ assert.deepEqual(Object.fromEntries(states),{a:'true',x:'true',d:'false',b:'false',p:'mixed'})
+ assert.deepEqual(Object.fromEntries(index.getStates(new Set(['a','b']))),{a:'true',x:'false',d:'false',b:'true',p:'true'})
+ assert.deepEqual(Object.fromEntries(index.getStates(new Set(['p','d','foreign']))),{a:'false',x:'false',d:'false',b:'false',p:'false'})
  assert.deepEqual(index.getLeaves('missing'),[])
 })
 test('tree check index handles a deep branching tree without quadratic leaf arrays',()=>{
