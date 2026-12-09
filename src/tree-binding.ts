@@ -65,7 +65,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   const overscan=Math.max(0,Math.min(100,Math.floor(Number.isFinite(virtual?.overscan)?virtual!.overscan!:4)))
   const heights=new Map<string,number>()
   let indices=new Map<string,number>(),available:TreeRow[]=[],enabledIndices=new Map<string,number>(),firstChildren=new Map<string,TreeRow>(),offsets=[0],frame:number|undefined,observer:ResizeObserver|undefined
-  let viewportWidth=root.clientWidth
+  let viewportWidth:number|undefined
   const view=doc.defaultView
   const originalMaxHeight=root.style.maxBlockSize,originalVirtual=root.hasAttribute('data-virtual')
   if(virtual){root.setAttribute('data-virtual','');root.style.maxBlockSize=virtual.height+'px'}
@@ -181,7 +181,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       }
       if(!wrapper){
         wrapper=createRow(row);wrappers.set(id,wrapper)
-        presentations.set(id,nextPresentation??presentation(row));observer?.observe(wrapper)
+        presentations.set(id,nextPresentation??presentation(row));observer?.observe(wrapper,{box:'border-box'})
       }
       if(reconcile){
         const control=elements.get(id)!,tabIndex=id===focused?0:-1
@@ -199,20 +199,30 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function measure(entries:ResizeObserverEntry[]){
     if(destroyed||!virtual)return
     const top=root.scrollTop,start=treeIndexAt(offsets,top),anchor=rows[start]?.node.id,delta=top-(offsets[start]??0)
-    const width=root.clientWidth
+    const width=entries.find(entry=>entry.target===root)?.contentRect.width??viewportWidth
     let changed=false
-    if(width!==viewportWidth){viewportWidth=width;heights.clear();changed=true}
-    const candidates=changed?[...wrappers.values()]:entries.map(entry=>entry.target)
-    for(const target of candidates){
-      const element=target as HTMLElement,key=element.querySelector<HTMLElement>('[data-tree-key]')?.dataset.treeKey
+    if(width!==viewportWidth){
+      viewportWidth=width
+      // Rendered rows report their actual border-box sizes. Only cached
+      // offscreen sizes may be stale after a viewport width change.
+      for(const id of heights.keys())if(!wrappers.has(id)){heights.delete(id);changed=true}
+    }
+    for(const entry of entries){
+      const element=entry.target as HTMLElement,key=element.querySelector<HTMLElement>('[data-tree-key]')?.dataset.treeKey
       if(key===undefined||wrappers.get(key)!==element)continue
-      const height=element.getBoundingClientRect().height
-      if(height>0&&Math.abs((heights.get(key)??estimate)-height)>.1){heights.set(key,height);changed=true}
+      // Layout offsets are CSS pixels, not transformed screen coordinates.
+      const height=entry.borderBoxSize?.[0]?.blockSize??element.offsetHeight
+      if(Number.isFinite(height)&&height>0&&(heights.get(key)??estimate)!==height){heights.set(key,height);changed=true}
     }
     if(changed){
       updateOffsets()
       const index=anchor===undefined?undefined:indices.get(anchor)
-      if(index!==undefined)root.scrollTop=offsets[index]!+delta
+      if(index!==undefined){
+        const height=offsets[index+1]!-offsets[index]!
+        // Preserve the old row and the within-row offset where possible.
+        // Leave at least one CSS pixel visible when the old offset no longer fits.
+        root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
+      }
     }
     renderWindow()
   }
