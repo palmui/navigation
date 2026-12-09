@@ -8,7 +8,7 @@ test.beforeEach(async({page})=>{
 for(const mode of ['document','open','closed']){
   for(const scenario of ['escape','toggle','set-mobile']){
     for(const handoff of ['none','local','outer']){
-      test(`responsive inline menu preserves ${handoff==='none'?'ordinary':'application'} focus on ${scenario} in ${mode}`,async({page})=>{
+      test(`responsive inline menu preserves ${handoff==='none'?'ordinary':handoff+' application'} focus on ${scenario} in ${mode}`,async({page})=>{
         await page.evaluate(async({mode,scenario,handoff})=>{
           const {mountResponsiveNavMenu}=await import('/dist/index.js')
           if(!customElements.get('audit-inline-host')){
