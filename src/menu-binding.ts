@@ -1,3 +1,4 @@
+import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { observeAnchoredPosition, showNativePopover, hideNativePopover, listenOutside, type Positioner, type Alignment } from '@palmui/popover'
 import { effectiveMenuValue, activeMenuRoot, type MenuItem } from './menu.js'
 import { measureIndicatorRect } from './indicator.js'
@@ -125,19 +126,23 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(open!==item.value||destroyed)current.destroy();else positioner=current
   }
   function change(value:string|null,restore=false,notify=false){
-    cancel();if(destroyed)return
+    cancel();if(destroyed)return false
     ensureOutside()
     const next=itemFor(value)
-    if(value!==null&&(!next?.panel||next.trigger.matches(':disabled,[aria-disabled="true"]')))return
-    if(open===value)return
-    const previous=itemFor(open)
+    if(value!==null&&(!next?.panel||next.trigger.matches(':disabled,[aria-disabled="true"]')))return false
+    if(open===value)return true
+    const previous=itemFor(open),previousFocus=activeElementInTree(root)
     release();open=value
     if(value===null)hovered=null
     if(previous){hide(previous);lastClosed=Date.now()}
     if(next)show(next)
     renderActive()
-    if(restore&&previous&&!open)previous.trigger.focus({preventScroll:true})
+    if(restore&&previous&&!open&&!destroyed&&canRestoreFocus(root,previousFocus??undefined))previous.trigger.focus({preventScroll:true})
+    // Native popovers may restore focus while closing. Use the resulting focus
+    // as the baseline before notifying the application, not the pre-close one.
+    const beforeNotify=activeElementInTree(root)
     if(notify&&!destroyed)options.onOpenChange?.(open)
+    return !destroyed&&open===value&&canRestoreFocus(root,beforeNotify??undefined)
   }
   function setMode(next:'popover'|'inline'){
     if(destroyed||mode===next)return
@@ -178,7 +183,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
       event.preventDefault();next?.trigger.focus();return
     }
     if(item.panel&&['ArrowDown','ArrowUp'].includes(event.key)){
-      event.preventDefault();change(item.value,false,true);if(open===item.value)focusPanel(item,event.key==='ArrowUp')
+      event.preventDefault();if(change(item.value,false,true)&&open===item.value)focusPanel(item,event.key==='ArrowUp')
     }else if(event.key==='Escape'&&open!==null){event.preventDefault();event.stopPropagation();change(null,true,true)}
     else if(event.key==='Tab'&&!event.shiftKey&&open===item.value&&item.panel&&focusables(item.panel).length){
       event.preventDefault();focusPanel(item)
@@ -192,7 +197,7 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(event.key==='Tab'&&event.shiftKey&&index===0){event.preventDefault();change(null,true,true);return}
     if(event.key==='Tab'&&!event.shiftKey&&index===nodes.length-1){
       const list=enabled(),next=list[list.indexOf(item)+1]?.trigger
-      if(next){event.preventDefault();change(null,false,true);next.focus()}
+      if(next){event.preventDefault();if(change(null,false,true))next.focus()}
       return
     }
     if((event.target as HTMLElement).matches('input,select,textarea,[contenteditable="true"]'))return
@@ -221,8 +226,9 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
         if(event.defaultPrevented)return
         const action=(event.target as Element|null)?.closest?.<HTMLElement>('[data-nav-value]')
         if(!action||!panel.contains(action)||action.matches(':disabled,[aria-disabled="true"]')||modifiedLink(action,event))return
+        const previousFocus=activeElementInTree(root)
         select(action.dataset.navValue??'',event)
-        if(action.dataset.closeOnSelect!=='false')change(null,!action.matches('a[href]'),true)
+        if(open===item.value&&action.dataset.closeOnSelect!=='false')change(null,!action.matches('a[href]')&&canRestoreFocus(root,previousFocus??undefined),true)
       }
       panel.addEventListener('keydown',panelKeydown);panel.addEventListener('click',panelClick);panel.addEventListener('pointerenter',cancel);panel.addEventListener('pointerleave',leave)
       cleanup.push(()=>{panel.removeEventListener('keydown',panelKeydown);panel.removeEventListener('click',panelClick);panel.removeEventListener('pointerenter',cancel);panel.removeEventListener('pointerleave',leave)})
