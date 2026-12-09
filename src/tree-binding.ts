@@ -258,7 +258,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   }
   function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return id!==undefined&&elements.get(id)===target?rows[indices.get(id)??-1]:undefined}
   function activate(row:TreeRow){if(mode==='none'&&row.branch)expand(row,!row.expanded);else select(row);if(!destroyed)options.onActivate?.(row.node)}
-  function click(event:MouseEvent){if(destroyed||event.defaultPrevented)return;const target=(event.target as Element|null)?.closest?.<HTMLElement>('[data-tree-retry]');if(target&&window.contains(target)){retry(target.dataset.treeRetry!);return}const row=rowFor(event);if(!row||row.node.disabled)return;focus(row.node.id);if(destroyed)return;if((event.target as Element).closest('.palm-ui-tree__expander'))expand(row,!row.expanded);else activate(row)}
+  function click(event:MouseEvent){if(destroyed||event.defaultPrevented)return;const target=(event.target as Element|null)?.closest?.<HTMLElement>('[data-tree-retry]');if(target&&window.contains(target)){retry(target.dataset.treeRetry!);return}const row=rowFor(event);if(!row||row.node.disabled)return;const ticket=revision;focus(row.node.id);if(destroyed||ticket!==revision||rowFor(event)!==row)return;if((event.target as Element).closest('.palm-ui-tree__expander'))expand(row,!row.expanded);else activate(row)}
   function key(event:KeyboardEvent){
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return
     const row=rowFor(event);if(!row||row.node.disabled||event.target!==elements.get(row.node.id))return

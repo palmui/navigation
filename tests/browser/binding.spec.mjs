@@ -428,3 +428,40 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({detached:true,opened:true,internal:true,closed:true,restored:true});
  });
 }
+
+for(const mode of ['document','open','closed']){
+ for(const action of ['filter','collapse','selection','normal','destroy']){
+  test('native tree activation respects synchronous focus-driven '+action+' in '+mode,async({page})=>{
+   const errors=[];page.on('pageerror',error=>errors.push(error.message))
+   const result=await page.evaluate(async({mode,action})=>{
+    const {mountTreeView}=await import('/dist/index.js')
+    const outer=document.createElement('div');document.body.append(outer)
+    const tree=mode==='document'?outer:outer.attachShadow({mode}),host=document.createElement('div');tree.append(host)
+    const events=[]
+    const binding=mountTreeView(host,{nodes:[{id:'p',label:'Parent',children:[{id:'c',label:'Child'}]},{id:'o',label:'Other'}],
+     expanded:['p'],selectionMode:'single',onSelectedChange:keys=>events.push(['selection',keys]),onActivate:node=>events.push(['activate',node.id])})
+    try{
+     const child=host.querySelector('[data-tree-key="c"]')
+     let entered=false
+     child.addEventListener('focus',()=>{
+      entered=true
+      if(action==='filter')binding.setQuery('Other')
+      if(action==='collapse')binding.setExpanded([])
+      if(action==='selection')binding.setSelected(['o'])
+      if(action==='destroy')binding.destroy()
+     },{once:true})
+     child.click()
+     return {entered,selected:binding.selected,events,
+      visible:[...host.querySelectorAll('[data-tree-key]')].map(element=>element.dataset.treeKey),
+      active:host.getRootNode().activeElement?.getAttribute('data-tree-key')??null}
+    }finally{binding.destroy();outer.remove()}
+   },{mode,action})
+   expect(result).toEqual({entered:true,
+    selected:action==='normal'?['c']:action==='selection'?['o']:[],
+    events:action==='normal'?[['selection',['c']],['activate','c']]:[],
+    visible:action==='filter'?['o']:action==='collapse'?['p','o']:action==='destroy'?[]:['p','c','o'],
+    active:action==='filter'?'o':action==='collapse'?'p':action==='destroy'?null:'c'})
+   expect(errors).toEqual([])
+  })
+ }
+}
