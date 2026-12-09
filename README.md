@@ -4,7 +4,7 @@ Tabs, pagination, tree views and responsive navigation menus for native DOM appl
 
 ## Setup
 
-Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover, modal, navigation; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records a pinned dependency set and packaging order. Install the matching archives in the consumer application. For styled DOM controls, import:
+Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, popover, modal, navigation; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records a pinned dependency set and packaging order. Install the matching archives in the consumer application. Core must export `activeElementInTree` and `canRestoreFocus`. For styled DOM controls, import:
 
 ```ts
 import '@palmui/tokens/palm.css';

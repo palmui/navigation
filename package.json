@@ -129,6 +129,7 @@
     "istanbul-lib-coverage": "3.2.2"
   },
   "dependencies": {
+    "@palmui/core": "^0.1.0",
     "@palmui/popover": "^0.1.0",
     "@palmui/modal": "^0.1.0"
   }

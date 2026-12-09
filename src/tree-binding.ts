@@ -1,3 +1,4 @@
+import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { filterTree, createTreeCheckIndex, visibleTreeRows, type TreeCheckState, type TreeNode, type TreeRow } from './tree.js'
 import { createTreeLoader, type TreeLoadChildren } from './tree-loader.js'
 import { treeOffsets, treeIndexAt, treeWindowIndices } from './tree-window.js'
@@ -79,7 +80,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function render(){
     if(destroyed)return
     checkStates=checkIndex?.getStates(checked)
-    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const active=activeElementInTree(root)
     const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
     // Build navigation indices only when the visible topology changes.
@@ -97,7 +98,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     renderWindow(true)
     renderSelection(false)
     if(status){const message=rows.length?'':query?(options.noResultsLabel??'No matching items'):(options.emptyLabel??'No items');status.hidden=rows.length>0;if(status.textContent!==message)status.textContent=message}
-    if(hadFocus){
+    if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined)){
       const retry=retryFocus===undefined?undefined:[...window.querySelectorAll<HTMLButtonElement>('[data-tree-retry]')].find(el=>el.dataset.treeRetry===retryFocus)
       if(retry)retry.focus({preventScroll:true});else if(focused!==undefined)focus(focused,false);else search?.focus({preventScroll:true})
     }
@@ -245,7 +246,9 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     const row=rows[indices.get(key)??-1]
     if(!row||row.node.disabled)return
     focused=key
+    let moveFocus=true
     if(virtual){
+      const previous=activeElementInTree(root),owned=window.contains(previous)
       const index=indices.get(key)!
       if(reveal){
         const top=offsets[index]!,bottom=offsets[index+1]!,height=root.clientHeight||virtual.height
@@ -253,10 +256,13 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
         else if(bottom>root.scrollTop+height)root.scrollTop=bottom-height
       }
       renderWindow()
+      if(destroyed)return
+      moveFocus=!owned||canRestoreFocus(root,previous??undefined)
     }
     const element=elements.get(key)
     if(!element)return
-    for(const [id,node] of elements)node.tabIndex=id===key?0:-1
+    for(const [id,node] of elements)node.tabIndex=id===focused?0:-1
+    if(!moveFocus||focused!==key)return
     element.focus({preventScroll:true})
     if(reveal&&!virtual)element.scrollIntoView({block:'nearest',inline:'nearest'})
   }
