@@ -1,4 +1,4 @@
-import { listenOutsideInteraction } from '@palmui/core'
+import { activeElementInTree, canRestoreFocus, listenOutsideInteraction } from '@palmui/core'
 import { mountDialog, type DialogBinding } from '@palmui/modal'
 import { mountNavMenu, type NavMenuElements, type NavMenuOptions } from './menu-binding.js'
 
@@ -100,7 +100,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     updateToggle();syncOutside()
     if(notify&&!destroyed)options.onMobileOpenChange?.(next)
   }
-  function setMobile(next:boolean,notify=false){
+  function setMobile(next:boolean,notify=false,restore=false){
     if(destroyed||!mobile)return
     if(mode==='drawer'&&dialogBinding){
       const previous=silent;silent=!notify
@@ -109,9 +109,10 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
         publish(dialogBinding.controller.getSnapshot().open,notify)
       }finally{silent=previous}
     }else{
-      const restoreFocus=!next&&inlineHost.contains((root.getRootNode() as Document|ShadowRoot).activeElement)
+      const active=activeElementInTree(root)
+      const restoreFocus=!next&&(restore||inlineHost.contains(active))
       publish(next,notify)
-      if(restoreFocus&&!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
+      if(restoreFocus&&!destroyed&&mobile&&!mobileOpen&&canRestoreFocus(root,active??undefined))toggle.focus({preventScroll:true})
     }
   }
   function refresh(){
@@ -145,7 +146,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
   function click(event:MouseEvent){if(!event.defaultPrevented&&!toggle.matches(':disabled,[aria-disabled="true"]'))setMobile(!mobileOpen,true)}
   function key(event:KeyboardEvent){
     if(!mobile||mode!=='inline'||!mobileOpen||event.key!=='Escape'||event.defaultPrevented||event.isComposing)return
-    event.preventDefault();event.stopPropagation();setMobile(false,true);if(!destroyed&&mobile&&!mobileOpen)toggle.focus({preventScroll:true})
+    event.preventDefault();event.stopPropagation();setMobile(false,true,true)
   }
   function destroy(){
     if(destroyed)return
