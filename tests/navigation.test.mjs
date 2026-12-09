@@ -114,3 +114,116 @@ test('tree check index handles a deep branching tree without quadratic leaf arra
  const cyclic={id:'cycle',label:'cycle'};cyclic.children=[cyclic]
  assert.throws(()=>createTreeCheckIndex([cyclic],n=>n.children),TypeError)
 })
+
+test('pagination normalizes counts and values and keeps exact edge windows', () => {
+  for (const [total, expected] of [[-2, 0], [0, 0], [0.9, 0], [5.9, 5], [NaN, 0], [-Infinity, 0], [Infinity, 0], [Number.MAX_SAFE_INTEGER + 2, Number.MAX_SAFE_INTEGER]]) {
+    assert.equal(pageCount(total), expected)
+  }
+  for (const [value, expected] of [[-1, 1], [0, 1], [1.9, 1], [4.9, 4], [9, 5], [NaN, 1], [Infinity, 1], [-Infinity, 1]]) {
+    assert.equal(clampPage(value, 5.9), expected)
+  }
+  assert.deepEqual(paginationItems(8, 4), [1, 2, 3, 4, 5, 'end-gap', 8])
+  assert.deepEqual(paginationItems(8, 5), [1, 'start-gap', 4, 5, 6, 7, 8])
+  for (const [page, expected] of [
+    [4, [1, 2, 3, 4, 5, 'end-gap', 12]],
+    [5, [1, 'start-gap', 4, 5, 6, 'end-gap', 12]],
+    [8, [1, 'start-gap', 7, 8, 9, 'end-gap', 12]],
+    [9, [1, 'start-gap', 8, 9, 10, 11, 12]],
+  ]) assert.deepEqual(paginationItems(12, page), expected)
+})
+
+test('pagination and tabs distinguish supported keys, missing focus and direction at every edge', () => {
+  for (const [rtl, key, expected] of [
+    [false, 'ArrowLeft', [1, 1, 4]], [false, 'ArrowRight', [2, 3, 5]],
+    [true, 'ArrowLeft', [2, 3, 5]], [true, 'ArrowRight', [1, 1, 4]],
+    [false, 'Home', [1, 1, 1]], [true, 'Home', [1, 1, 1]],
+    [false, 'End', [5, 5, 5]], [true, 'End', [5, 5, 5]],
+  ]) assert.deepEqual([1, 2, 5].map(page => pageKey(key, page, 5, rtl)), expected)
+  for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) assert.equal(pageKey(key, 1, 0), undefined)
+  assert.equal(pageKey('ArrowLeft', 100, 5), 4)
+  assert.equal(pageKey('ArrowRight', NaN, 5), 2)
+  const first = Object.freeze({ value: 'first', disabled: false }), last = Object.freeze({ value: 'last' })
+  const items = Object.freeze([{ value: 'disabled', disabled: true }, first, last])
+  for (const key of ['ArrowUp', 'ArrowDown', 'Enter', 'Tab', ' ', 'Escape', 'PageUp']) {
+    assert.equal(pageKey(key, 3, 5), undefined)
+    assert.equal(nextTab(items, 'first', key), undefined)
+  }
+  assert.equal(tabStop(items, 'disabled'), 1)
+  assert.equal(tabStop(items, 'missing'), 1)
+  assert.equal(tabStop([], ''), -1)
+  assert.equal(nextTab(items, 'missing', 'ArrowLeft', true), first)
+  assert.equal(nextTab(items, 'disabled', 'ArrowRight', true), last)
+  assert.equal(nextTab(items, 'disabled', 'ArrowLeft'), last)
+})
+
+test('menu selection follows exact paths and ignores noninteractive entries with route metadata', () => {
+  const home = Object.freeze({ value: 'home', href: '/' })
+  const disabled = Object.freeze({ value: 'disabled', href: '/disabled', disabled: true, panel: { groups: [] } })
+  const parent = Object.freeze({ value: 'parent', href: '/parent', panel: { groups: [{ items: [
+    { kind: 'heading', label: 'Heading', href: '/heading', value: 'heading' },
+    { kind: 'separator', href: '/separator', value: 'separator' },
+    { kind: 'link', value: 'child', href: '/child' },
+  ] }], featured: { value: 'feature', href: '/feature' } } })
+  const items = Object.freeze([home, disabled, parent])
+  for (const path of [undefined, '']) assert.equal(effectiveMenuValue(items, path, 'parent'), 'parent')
+  for (const [path, expected] of [['/', 'home'], ['/parent', 'parent'], ['/disabled', 'disabled'], ['/child', 'child'], ['/feature', 'feature']]) {
+    assert.equal(effectiveMenuValue(items, path, 'other'), expected)
+  }
+  for (const path of ['/par', '/children', '/heading', '/separator', '/missing']) assert.equal(effectiveMenuValue(items, path, 'home'), null)
+  for (const [value, expected] of [['home', home], ['disabled', disabled], ['parent', parent], ['child', parent], ['feature', parent]]) assert.equal(activeMenuRoot(items, value), expected)
+  for (const value of ['heading', 'separator', 'missing', null]) assert.equal(activeMenuRoot(items, value), undefined)
+  assert.equal(openMenuItem(items, 'parent'), parent)
+  for (const value of ['home', 'child', 'disabled', 'missing', null]) assert.equal(openMenuItem(items, value), undefined)
+})
+
+test('tree rows expose exact parentage, branch and expansion state for unloaded and loaded children', () => {
+  const nodes = [
+    { id: 'p', label: 'Parent', children: [
+      { id: 'a', label: 'First', description: 'NEEDLE detail' },
+      { id: 'b', label: 'Second', hasChildren: true, children: [] },
+      { id: 'c', label: 'Needle branch', children: [{ id: 'd', label: 'Hidden leaf' }] },
+    ] },
+    { id: 'lazy', label: 'Lazy', hasChildren: true },
+    { id: 'plain', label: 'Plain' },
+  ]
+  const children = node => node.children
+  const rows = (opened, matches = null) => visibleTreeRows(nodes, children, new Set(opened), matches).map(({ node, parent, level, position, siblingCount, branch, expanded }) => [node.id, parent, level, position, siblingCount, branch, expanded])
+  assert.deepEqual(rows([]), [['p', null, 1, 1, 3, true, false], ['lazy', null, 1, 2, 3, true, false], ['plain', null, 1, 3, 3, false, false]])
+  assert.deepEqual(rows(['p', 'lazy', 'plain', 'b']), [
+    ['p', null, 1, 1, 3, true, true],
+    ['a', 'p', 2, 1, 3, false, false],
+    ['b', 'p', 2, 2, 3, false, false],
+    ['c', 'p', 2, 3, 3, true, false],
+    ['lazy', null, 1, 2, 3, true, true],
+    ['plain', null, 1, 3, 3, false, false],
+  ])
+  const matches = filterTree(nodes, 'needle', children)
+  assert.deepEqual([...matches], ['a', 'c', 'p'])
+  assert.deepEqual(rows(['c'], matches), [
+    ['p', null, 1, 1, 1, true, true],
+    ['a', 'p', 2, 1, 2, false, false],
+    ['c', 'p', 2, 2, 2, true, false],
+  ])
+  assert.deepEqual(rows([], new Set()), [])
+})
+
+test('a branch containing only disabled descendants cannot dilute enabled sibling selection', () => {
+  const nodes = [{ id: 'root', label: 'Root', children: [
+    { id: 'only-disabled', label: 'Unavailable branch', children: [{ id: 'blocked', label: 'Blocked', disabled: true }] },
+    { id: 'enabled', label: 'Enabled' },
+  ] }]
+  const children = node => node.children
+  const index = createTreeCheckIndex(nodes, children)
+  for (const [id, expected] of [['root', ['enabled']], ['only-disabled', []], ['blocked', []], ['enabled', ['enabled']]]) {
+    assert.deepEqual(index.getLeaves(id), expected)
+    assert.deepEqual(selectableLeaves(nodes, children).get(id), expected)
+  }
+  assert.deepEqual(Object.fromEntries(index.getStates(new Set(['enabled', 'blocked']))), {
+    blocked: 'false', 'only-disabled': 'false', enabled: 'true', root: 'true',
+  })
+  const duplicate = [{ id: 'same', label: 'First' }, { id: 'same', label: 'Second' }]
+  assert.throws(() => filterTree(duplicate, '', children), TypeError)
+  assert.throws(() => visibleTreeRows(duplicate, children, new Set(), null), TypeError)
+  assert.throws(() => selectableLeaves(duplicate, children), TypeError)
+  assert.throws(() => createTreeCheckIndex(duplicate, children), TypeError)
+})
