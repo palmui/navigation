@@ -1,3 +1,4 @@
+import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { clampPage, pageCount, paginationItems, pageKey, type PageItem } from './pagination.js'
 import { createPaginationDigits } from './pagination-digits.js'
 import { createNavigationGlyph } from './glyphs.js'
@@ -61,7 +62,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   }
   function render(){
     if(destroyed)return
-    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const active=activeElementInTree(root)
     const focused=layout.contains(active)?active as HTMLElement:null
     if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',disabled||page<=1,'previous')
     if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',disabled||page>=total,'next')
@@ -95,7 +96,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     const status=labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`
     if(announcement.textContent!==status)announcement.textContent=status
     syncChildren(layout,[...children,counter,announcement])
-    if(focused&&(!usable(focused)||(root.getRootNode() as Document|ShadowRoot).activeElement!==focused)){
+    if(!destroyed&&focused&&(!usable(focused)||activeElementInTree(root)!==focused)&&canRestoreFocus(root,focused)){
       if(usable(focused))focused.focus({preventScroll:true})
       else focusCurrent()
     }
@@ -120,7 +121,10 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     if(options.hrefForPage||disabled||destroyed||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
     if(event.target!==root&&!(event.target as Element|null)?.closest?.('button[data-page]'))return
     const target=pageKey(event.key,page,total,doc.defaultView?.getComputedStyle(root).direction==='rtl')
-    if(target===undefined)return;event.preventDefault();change(target);if(!destroyed)focusCurrent()
+    if(target===undefined)return
+    const focused=activeElementInTree(root)
+    event.preventDefault();change(target)
+    if(!destroyed&&canRestoreFocus(root,focused??undefined))focusCurrent()
   }
   function destroy(){if(destroyed)return;destroyed=true;motion.destroy();mounted.delete(root);layout.removeEventListener('click',click);root.removeEventListener('keydown',key);layout.remove();items.clear()}
   mounted.add(root)
