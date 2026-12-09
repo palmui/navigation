@@ -12,3 +12,30 @@ test('large windows stay bounded and retain only valid pinned rows',()=>{
  assert.deepEqual(treeWindowIndices(offsets,2000,80,2,[0,9999,10000,-1,50]),[0,48,49,50,51,52,53,54,9999])
  assert.deepEqual(treeWindowIndices([0],0,100),[])
 })
+
+test('variable-height lookup and windowing agree with an independent linear interval oracle',()=>{
+ const keys=['a','b','c','d','e','f','g'],heights=[16,24,44,12,100,36,28]
+ const offsets=treeOffsets(keys,new Map(keys.map((key,i)=>[key,heights[i]])),40)
+ const intervals=heights.map((height,index)=>({index,top:heights.slice(0,index).reduce((sum,h)=>sum+h,0),height}))
+ assert.deepEqual(offsets,[0,16,40,84,96,196,232,260])
+ const referenceIndex=point=>{
+   const hit=intervals.find(row=>point>=row.top&&point<row.top+row.height)
+   return hit?.index??(point<0?0:intervals.length-1)
+ }
+ for(let point=-1;point<=265;point+=.5)assert.equal(treeIndexAt(offsets,point),referenceIndex(point),'offset '+point)
+ for(let top=0;top<=260;top+=3.5)for(const viewport of [0,1.25,24.5,72.25,300])for(const overscan of [0,1,3]){
+   const pinned=[6,0,6,-1,7,1.5]
+   const first=referenceIndex(top),last=referenceIndex(top+viewport)
+   const expected=intervals.filter(row=>row.index>=first-overscan&&row.index<=last+overscan||row.index===0||row.index===6).map(row=>row.index)
+   assert.deepEqual(treeWindowIndices(offsets,top,viewport,overscan,pinned),expected,JSON.stringify({top,viewport,overscan}))
+ }
+})
+test('unmeasured or invalid row measurements fall back without mutating caller data',()=>{
+ const keys=Object.freeze(['a','b','c','d','e','f','g'])
+ const measured=new Map([['a',20],['b',0],['c',-1],['d',NaN],['e',Infinity],['g',10.5]])
+ const before=[...measured]
+ assert.deepEqual(treeOffsets(keys,measured,12),[0,20,32,44,56,68,80,90.5])
+ assert.deepEqual([...measured],before)
+ assert.deepEqual(treeOffsets([],measured,12),[0])
+ for(const estimate of [0,-1,NaN,Infinity,-Infinity])assert.throws(()=>treeOffsets(keys,measured,estimate),RangeError)
+})
