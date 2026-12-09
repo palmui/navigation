@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect} from './coverage-fixture.mjs'
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true')})
 test('tabs update ARIA and skip disabled with roving focus',async({page})=>{
   const first=page.getByRole('tab',{name:'General'}),last=page.getByRole('tab',{name:'History'})
