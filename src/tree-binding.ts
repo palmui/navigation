@@ -254,7 +254,13 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     queueMicrotask(()=>{
       loadScheduled=false
       if(destroyed||query)return
-      for(const row of rows)if(row.expanded&&loader.state(row.node)==='idle')void loader.load(row.node)
+      for(const scheduled of rows){
+        // Starting a load synchronously publishes loading state and calls
+        // the provider. Either can change the visible topology or query.
+        if(destroyed||query)return
+        const row=rows[indices.get(scheduled.node.id)??-1]
+        if(row?.expanded&&row.node===scheduled.node&&loader.state(row.node)==='idle')void loader.load(row.node)
+      }
     })
   }
   function retry(key:string){
