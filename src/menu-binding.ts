@@ -103,6 +103,8 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   }
   function setValue(next:string|null){if(!destroyed){value=next;renderActive()}}
   function select(next:string,event:MouseEvent){
+    // Closing a panel can synchronously retire this binding before selection.
+    if(destroyed)return
     options.onSelect?.(next,event)
     if(destroyed)return
     if(value!==next){setValue(next);options.onValueChange?.(next)}
