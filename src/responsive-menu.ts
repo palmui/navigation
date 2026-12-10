@@ -123,7 +123,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     // Identical strict, fractional border-box breakpoint as the Vue adapter.
     const next=width<breakpoint
     if(next===mobile)return
-    const active=(root.getRootNode() as Document|ShadowRoot).activeElement
+    const active=activeElementInTree(root)
     const hadFocus=content.contains(active)||toggle===active||!!drawer?.dialog.contains(active)
     menu.setOpen(null)
     if(!next){
@@ -134,12 +134,14 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       mobileOpen=false
       originalParent.insertBefore(content,nextSibling?.parentNode===originalParent?nextSibling:null)
       mobile=false;menu.setMode('popover');updateToggle();syncOutside()
-      if(hadFocus)items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
+      // Moving caller-owned DOM can run custom-element reactions or native
+      // dialog focus restoration. Do not take back newly assigned focus.
+      if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined))items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
     }else{
       mobile=true;menu.setMode('inline')
       ;(mode==='drawer'?drawer!.host:inlineHost).append(content)
       updateToggle()
-      if(hadFocus)toggle.focus({preventScroll:true})
+      if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined))toggle.focus({preventScroll:true})
       if(firstMobile){firstMobile=false;if(options.defaultMobileOpen)setMobile(true)}
     }
   }
