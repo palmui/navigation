@@ -94,6 +94,9 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     inlineHost.hidden=!mobile||mode!=='inline'||!mobileOpen
   }
   function publish(next:boolean,notify:boolean){
+    // A modal state subscriber can destroy or replace this binding while
+    // setOpen is still unwinding. Never write into a retired presentation.
+    if(destroyed)return
     if(mobileOpen===next){updateToggle();syncOutside();return}
     mobileOpen=next
     if(!next)menu.setOpen(null)
