@@ -68,7 +68,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   const virtual=options.virtual&&Number.isFinite(options.virtual.height)&&options.virtual.height>0?options.virtual:undefined
   const estimate=virtual?.estimatedRowHeight&&Number.isFinite(virtual.estimatedRowHeight)&&virtual.estimatedRowHeight>0?virtual.estimatedRowHeight:56
   const overscan=Math.max(0,Math.min(100,Math.floor(Number.isFinite(virtual?.overscan)?virtual!.overscan!:4)))
-  const heights=new Map<string,number>()
+  const heights=new Map<string,number>(),measuredPresentations=new Map<string,readonly unknown[]>()
   let indices=new Map<string,number>(),available:TreeRow[]=[],enabledIndices=new Map<string,number>(),firstChildren=new Map<string,TreeRow>(),offsets=[0],frame:number|undefined,observer:ResizeObserver|undefined
   let viewportWidth:number|undefined
   const view=doc.defaultView
@@ -87,6 +87,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     checkStates=checkIndex?.getStates(checked)
     const active=activeElementInTree(root)
     const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
+    const previousRows=rows
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
     // Build navigation indices only when the visible topology changes.
     indices=new Map(rows.map((row,index)=>[row.node.id,index]))
@@ -97,8 +98,21 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     while(focused!==undefined&&!enabledIndices.has(focused)){focused=parents.get(focused)??undefined}
     focused??=available.find(row=>selected.has(row.node.id)||checked.has(row.node.id))?.node.id??available[0]?.node.id
     if(virtual){
-      for(const id of heights.keys())if(!indices.has(id))heights.delete(id)
+      const top=root.scrollTop,index=treeIndexAt(offsets,top),delta=top-(offsets[index]??0)
+      let invalidated=false
+      for(const id of heights.keys()){
+        const row=rows[indices.get(id)??-1],previous=measuredPresentations.get(id)
+        // Offscreen rows cannot report a change in their measured height.
+        // Invalidate only obsolete presentations (e.g. loading -> error).
+        if(!row||(!wrappers.has(id)&&(!previous||presentation(row).some((value,i)=>!Object.is(value,previous[i]))))){
+          heights.delete(id);measuredPresentations.delete(id);invalidated=true
+        }
+      }
       updateOffsets()
+      if(invalidated&&rows[index]&&previousRows.length===rows.length&&rows.every((row,i)=>row.node.id===previousRows[i]?.node.id)){
+        const height=offsets[index+1]!-offsets[index]!
+        root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
+      }
     }
     renderWindow(true)
     if(destroyed)return
@@ -227,14 +241,18 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       viewportWidth=width
       // Rendered rows report their actual border-box sizes. Only cached
       // offscreen sizes may be stale after a viewport width change.
-      for(const id of heights.keys())if(!wrappers.has(id)){heights.delete(id);changed=true}
+      for(const id of heights.keys())if(!wrappers.has(id)){heights.delete(id);measuredPresentations.delete(id);changed=true}
     }
     for(const entry of entries){
       const element=entry.target as HTMLElement,key=element.querySelector<HTMLElement>('[data-tree-key]')?.dataset.treeKey
       if(key===undefined||wrappers.get(key)!==element)continue
       // Layout offsets are CSS pixels, not transformed screen coordinates.
       const height=entry.borderBoxSize?.[0]?.blockSize??element.offsetHeight
-      if(Number.isFinite(height)&&height>0&&(heights.get(key)??estimate)!==height){heights.set(key,height);changed=true}
+      if(Number.isFinite(height)&&height>0){
+        if((heights.get(key)??estimate)!==height){heights.set(key,height);changed=true}
+        const measured=presentations.get(key)
+        if(measured&&heights.has(key))measuredPresentations.set(key,measured)
+      }
     }
     if(changed){
       updateOffsets()
@@ -346,7 +364,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(status){restoreAttribute(status,'role',statusRole);status.hidden=statusHidden??false;status.textContent=statusText??null;mountedStatus.delete(status)}
     for(const [name,value] of rootAttributes)restoreAttribute(root,name,value)
     if(!hadListClass)root.classList.remove('palm-ui-tree__list')
-    window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();indices.clear();enabledIndices.clear();firstChildren.clear();rows=[];available=[];mountedTrees.delete(root)
+    window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();measuredPresentations.clear();indices.clear();enabledIndices.clear();firstChildren.clear();rows=[];available=[];mountedTrees.delete(root)
   }
   mountedTrees.add(root);if(search)mountedSearch.add(search);if(status)mountedStatus.add(status)
   try{
