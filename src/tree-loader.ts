@@ -33,6 +33,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       if (!node || typeof node.id !== 'string' || typeof node.label !== 'string' || known.has(node.id) || batch.has(node.id)) throw new TypeError('Invalid or duplicate tree node ID')
       batch.set(node.id, node)
       const children = options.children(node)
+      if (destroyed) break
       if (children !== undefined) {
         if (!Array.isArray(children)) throw new TypeError('Tree children must be an array')
         for (let i=children.length-1;i>=0;i--) stack.push(children[i]!)
@@ -50,6 +51,8 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
   }
   async function load(node: T): Promise<boolean> {
     if (destroyed || known.get(node.id) !== node || node.disabled || !node.hasChildren || children(node) !== undefined || pending.has(node.id) || !options.loadChildren) return false
+    // The consumer's children resolver can dispose the loader synchronously.
+    if (destroyed) return false
     const controller = new AbortController()
     pending.set(node.id,controller);failed.delete(node.id)
     const current = () => !destroyed && !controller.signal.aborted && pending.get(node.id) === controller
