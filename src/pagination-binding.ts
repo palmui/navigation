@@ -17,6 +17,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   const doc=root.ownerDocument
   let total=pageCount(options.total),page=clampPage(options.page??1,total),disabled=options.disabled??false,destroyed=false,revision=0
   let presented={page,total,disabled}
+  let patching=false,pendingChange:number|undefined
   const arrows=options.showPrevious!==false||options.showNext!==false
   const variant=arrows?(options.variant??'numbered'):'numbered'
   const animated=options.animated??true,labels=options.labels
@@ -62,9 +63,20 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     for(const child of desired){if(child!==cursor)parent.insertBefore(child,cursor);cursor=child.nextSibling}
   }
   function render(){
-    if(destroyed)return
+    if(destroyed||patching)return
     const active=activeElementInTree(root)
     const focused=layout.contains(active)?active as HTMLElement:null
+    renderPresentation()
+    if(!destroyed&&focused&&(!usable(focused)||activeElementInTree(root)!==focused)&&canRestoreFocus(root,focused)){
+      if(usable(focused))focused.focus({preventScroll:true})
+      else focusCurrent()
+    }
+    const change=pendingChange
+    pendingChange=undefined
+    if(!destroyed&&change!==undefined&&change===revision)options.onChange?.(page)
+  }
+  function renderPresentation(){
+    if(destroyed)return
     // Resolve consumer callbacks before touching the keyed DOM. Any nested
     // setter or destruction retires this render, including its labels and URLs.
     const ticket=revision
@@ -100,42 +112,47 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     }
     const status=resolve(()=>labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`)
     if(!current())return
-    if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',previousUnavailable,previousHref,'previous')
-    if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',nextUnavailable,nextHref,'next')
-    const children:HTMLElement[]=[]
-    if(previous)children.push(previous)
-    if(variant==='numbered'&&total){
-      const wanted=new Set(pages)
-      list.style.setProperty('--palm-ui-pagination-index',String(pages.indexOf(page)))
-      for(const [key,li] of items)if(!wanted.has(key)){li.remove();items.delete(key)}
-      for(const key of pages){
-        let li=items.get(key)
-        if(!li){li=make('li','palm-ui-pagination__item');items.set(key,li)}
-        if(typeof key==='number'){
-          const {name,href}=presentation.get(key)!
-          const node=control(li.firstElementChild as HTMLElement|undefined,key,'palm-ui-pagination__page',name,String(key),disabled,href)
-          if(key===page)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current')
-          if(node.parentElement!==li)li.append(node)
-        }else if(!li.firstChild){
-          li.setAttribute('aria-hidden','true');const gap=make('span','palm-ui-pagination__gap');gap.append(createNavigationGlyph(doc,'dots',16));li.append(gap)
+    const snapshot={page,total,disabled}
+    // Native removal and replacement can synchronously dispatch blur.
+    // Finish this DOM patch without letting a nested setter remove the
+    // same node. Then apply the newest proposal before returning.
+    patching=true
+    try{
+      const {page,total,disabled}=snapshot
+      if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',previousUnavailable,previousHref,'previous')
+      if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',nextUnavailable,nextHref,'next')
+      const children:HTMLElement[]=[]
+      if(previous)children.push(previous)
+      if(variant==='numbered'&&total){
+        const wanted=new Set(pages)
+        list.style.setProperty('--palm-ui-pagination-index',String(pages.indexOf(page)))
+        for(const [key,li] of items)if(!wanted.has(key)){li.remove();items.delete(key)}
+        for(const key of pages){
+          let li=items.get(key)
+          if(!li){li=make('li','palm-ui-pagination__item');items.set(key,li)}
+          if(typeof key==='number'){
+            const {name,href}=presentation.get(key)!
+            const node=control(li.firstElementChild as HTMLElement|undefined,key,'palm-ui-pagination__page',name,String(key),disabled,href)
+            if(key===page)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current')
+            if(node.parentElement!==li)li.append(node)
+          }else if(!li.firstChild){
+            li.setAttribute('aria-hidden','true');const gap=make('span','palm-ui-pagination__gap');gap.append(createNavigationGlyph(doc,'dots',16));li.append(gap)
+          }
         }
+        syncChildren(list,[indicator,...pages.map(key=>items.get(key)!)])
+        children.push(list)
+      }else{
+        for(const li of items.values())li.remove()
+        items.clear()
       }
-      syncChildren(list,[indicator,...pages.map(key=>items.get(key)!)])
-      children.push(list)
-    }else{
-      for(const li of items.values())li.remove()
-      items.clear()
-    }
-    if(next)children.push(next)
-    motion.update(page,animated)
-    countText.textContent=String(total)
-    if(announcement.textContent!==status)announcement.textContent=status
-    syncChildren(layout,[...children,counter,announcement])
-    if(current())presented={page,total,disabled}
-    if(!destroyed&&focused&&(!usable(focused)||activeElementInTree(root)!==focused)&&canRestoreFocus(root,focused)){
-      if(usable(focused))focused.focus({preventScroll:true})
-      else focusCurrent()
-    }
+      if(next)children.push(next)
+      motion.update(page,animated)
+      countText.textContent=String(total)
+      if(announcement.textContent!==status)announcement.textContent=status
+      syncChildren(layout,[...children,counter,announcement])
+      if(!destroyed)presented=snapshot
+    }finally{patching=false}
+    if(!destroyed&&ticket!==revision)renderPresentation()
   }
   function setPage(value:number){
     if(destroyed)return
@@ -145,8 +162,11 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   }
   function change(target:number){
     if(destroyed||disabled||target<1||target>total||target===page)return
-    const ticket=setPage(target)
-    if(!destroyed&&ticket!==undefined&&ticket===revision)options.onChange?.(page)
+    const defer=patching,ticket=setPage(target)
+    if(!destroyed&&ticket!==undefined&&ticket===revision){
+      if(defer)pendingChange=ticket
+      else options.onChange?.(page)
+    }
   }
   function click(event:MouseEvent){
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
@@ -160,7 +180,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     if(target===undefined)return
     const focused=activeElementInTree(root)
     event.preventDefault();change(target)
-    if(!destroyed&&canRestoreFocus(root,focused??undefined))focusCurrent()
+    if(!destroyed&&!patching&&canRestoreFocus(root,focused??undefined))focusCurrent()
   }
   function destroy(){if(destroyed)return;destroyed=true;motion.destroy();mounted.delete(root);layout.removeEventListener('click',click);root.removeEventListener('keydown',key);layout.remove();items.clear()}
   mounted.add(root)
