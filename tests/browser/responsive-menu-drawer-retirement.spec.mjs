@@ -6,7 +6,7 @@ test.beforeEach(async({page})=>{
 })
 
 const scenarios=['open-destroy','open-remount','close-destroy','close-remount',
-  'breakpoint-retire-destroy','breakpoint-retire-remount','breakpoint-normal']
+  'breakpoint-retire-destroy','breakpoint-retire-remount','breakpoint-retire-remount-mobile','breakpoint-normal']
 for(const mode of ['document','open','closed'])for(const scenario of scenarios){
   test('responsive drawer retires stale publication in '+mode+' ('+scenario+')',async({page})=>{
     const errors=[]
@@ -42,7 +42,7 @@ for(const mode of ['document','open','closed'])for(const scenario of scenarios){
       let reactions=0,newBinding,snapshot,armed=false
       const elements={root,desktopHost,content,toggle,inlineHost,drawer:{dialog,panel,host}},entries=[{value:'entry',trigger}]
       const state=()=>({
-        parent:content.parentNode===desktopHost?'desktop':content.parentNode===host?'drawer':'other',
+        parent:content.parentNode===desktopHost?'desktop':content.parentNode===host?'drawer':content.parentNode===inlineHost?'inline':'other',
         order:content.nextSibling===sibling,rootMobile:root.getAttribute('data-native-mobile'),
         rootInline:root.getAttribute('data-native-inline'),rootDataMobile:root.getAttribute('data-mobile'),
         desktopHidden:desktopHost.hidden,inlineHidden:inlineHost.hidden,toggleHidden:toggle.hidden,
@@ -56,7 +56,8 @@ for(const mode of ['document','open','closed'])for(const scenario of scenarios){
         armed=false;reactions++
         menu.destroy()
         if(scenario.includes('remount'))newBinding=mountResponsiveNavMenu(elements,entries,{
-          mobileMode:'inline',mobileBreakpoint:0,openLabel:'New label',onValueChange:value=>newChanges.push(value)
+          mobileMode:'inline',mobileBreakpoint:scenario.endsWith('mobile')?2000:0,defaultMobileOpen:scenario.endsWith('mobile'),
+          openLabel:'New label',onValueChange:value=>newChanges.push(value)
         })
         snapshot=state()
       }
@@ -106,24 +107,26 @@ for(const mode of ['document','open','closed'])for(const scenario of scenarios){
       await expect.poll(async()=>(await read()).state.modal).toBe(false)
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       const result=await read()
+      const newMobile=scenario.endsWith('mobile')
       expect(result.state).toMatchObject({
-        parent:'desktop',order:true,same:true,field:'preserved',open:false,modal:false,scroll:initial.initialScroll
+        parent:newMobile?'inline':'desktop',order:!newMobile,same:true,field:'preserved',open:false,modal:false,scroll:initial.initialScroll
       })
       if(scenario==='breakpoint-normal'){
         expect(result).toMatchObject({mobile:false,mobileOpen:false,changes:[],reactions:0})
         expect(result.state).toMatchObject({desktopHidden:false,inlineHidden:true,toggleHidden:true,toggleExpanded:'false'})
       }else{
-        const remount=scenario.endsWith('remount')
+        const remount=scenario.includes('remount')
         const expected={
-          parent:'desktop',order:true,rootMobile:remount?null:'original',rootInline:null,rootDataMobile:null,
-          desktopHidden:false,inlineHidden:remount,toggleHidden:true,
-          toggleLabel:remount?'New label':'Original label',toggleExpanded:remount?'false':null,
+          parent:newMobile?'inline':'desktop',order:!newMobile,rootMobile:newMobile?'':remount?null:'original',
+          rootInline:newMobile?'':null,rootDataMobile:newMobile?'':null,
+          desktopHidden:newMobile,inlineHidden:remount&&!newMobile,toggleHidden:!newMobile,
+          toggleLabel:newMobile?'Close menu':remount?'New label':'Original label',toggleExpanded:newMobile?'true':remount?'false':null,
           contentAttr:remount?'':null,same:true,field:'preserved',open:false,modal:false,scroll:initial.initialScroll
         }
         expect(result.state).toEqual(expected)
         expect(result.snapshot).toEqual(expected)
         expect(result.reactions).toBe(1)
-        expect(result.newMobile).toBe(remount?false:null)
+        expect(result.newMobile).toBe(remount?newMobile:null)
         expect(result.changes).toEqual(scenario.startsWith('open')?[true]:scenario.startsWith('close')?[false]:[])
         await page.evaluate(()=>window.drawerAudit.interact())
         const after=await read()

@@ -134,6 +134,8 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       // Release the top layer and its scroll lock before moving the subtree.
       const previous=silent;silent=true
       try{dialogBinding?.controller.forceClose('native')}finally{silent=previous}
+      // Native focus restoration can already have replaced this binding.
+      if(destroyed)return
       mobileOpen=false
       originalParent.insertBefore(content,nextSibling?.parentNode===originalParent?nextSibling:null)
       // Custom-element reactions can destroy or replace the binding while
