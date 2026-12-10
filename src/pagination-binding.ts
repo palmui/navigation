@@ -16,6 +16,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   if(mounted.has(root))throw new Error('Pagination already mounted')
   const doc=root.ownerDocument
   let total=pageCount(options.total),page=clampPage(options.page??1,total),disabled=options.disabled??false,destroyed=false,revision=0
+  let presented={page,total,disabled}
   const arrows=options.showPrevious!==false||options.showNext!==false
   const variant=arrows?(options.variant??'numbered'):'numbered'
   const animated=options.animated??true,labels=options.labels
@@ -68,8 +69,20 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     // setter or destruction retires this render, including its labels and URLs.
     const ticket=revision
     const current=()=>!destroyed&&ticket===revision
+    // Consumer callbacks run before DOM mutation. If preparation fails,
+    // restore the last presented model, unless a newer action owns it.
+    const resolve=<T>(callback:()=>T):T=>{
+      try{return callback()}
+      catch(error){
+        if(current()){
+          ;({page,total,disabled}=presented)
+          revision++
+        }
+        throw error
+      }
+    }
     const previousUnavailable=disabled||page<=1,nextUnavailable=disabled||page>=total
-    const href=(target:number,unavailable:boolean)=>!unavailable?options.hrefForPage?.(target):undefined
+    const href=(target:number,unavailable:boolean)=>!unavailable?resolve(()=>options.hrefForPage?.(target)):undefined
     const previousHref=options.showPrevious!==false?href(page-1,previousUnavailable):undefined
     if(!current())return
     const nextHref=options.showNext!==false?href(page+1,nextUnavailable):undefined
@@ -77,15 +90,15 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     const pages=variant==='numbered'&&total?paginationItems(total,page):[]
     const presentation=new Map<number,{name:string;href:string|undefined}>()
     for(const key of pages)if(typeof key==='number'){
-      const label=labels?.pageLabel?.(key)
+      const label=resolve(()=>labels?.pageLabel?.(key))
       if(!current())return
-      const name=label??(typeof labels?.page==='function'?labels.page(key):pageText+' '+key)
+      const name=label??resolve(()=>typeof labels?.page==='function'?labels.page(key):pageText+' '+key)
       if(!current())return
       const url=href(key,disabled)
       if(!current())return
       presentation.set(key,{name,href:url})
     }
-    const status=labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`
+    const status=resolve(()=>labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`)
     if(!current())return
     if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',previousUnavailable,previousHref,'previous')
     if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',nextUnavailable,nextHref,'next')
@@ -118,6 +131,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     countText.textContent=String(total)
     if(announcement.textContent!==status)announcement.textContent=status
     syncChildren(layout,[...children,counter,announcement])
+    if(current())presented={page,total,disabled}
     if(!destroyed&&focused&&(!usable(focused)||activeElementInTree(root)!==focused)&&canRestoreFocus(root,focused)){
       if(usable(focused))focused.focus({preventScroll:true})
       else focusCurrent()
