@@ -70,7 +70,10 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       let response:readonly T[]|typeof aborted
       try{response=await Promise.race([options.loadChildren(node,{signal:controller.signal}),cancellation])}finally{release()}
       if(response===aborted||!current())return false
-      result=response
+      // Validate and commit the same root list, even if a resolver changes
+      // the provider's original array while walking the batch.
+      if(!Array.isArray(response))throw new TypeError('Tree children must be an array')
+      result=[...response]
       batch=validate(result)
       if(!current())return false
     } catch (error) {
@@ -82,7 +85,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
     }
     pending.delete(node.id)
     for (const [id,child] of batch) known.set(id,child)
-    loaded.set(node.id,[...result])
+    loaded.set(node.id,result)
     notify(options.onChange,node,'loaded')
     return true
   }
