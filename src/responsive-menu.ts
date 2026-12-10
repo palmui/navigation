@@ -133,6 +133,9 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       try{dialogBinding?.controller.forceClose('native')}finally{silent=previous}
       mobileOpen=false
       originalParent.insertBefore(content,nextSibling?.parentNode===originalParent?nextSibling:null)
+      // Custom-element reactions can destroy or replace the binding while
+      // its caller-owned subtree is being moved.
+      if(destroyed)return
       mobile=false;menu.setMode('popover');updateToggle();syncOutside()
       // Moving caller-owned DOM can run custom-element reactions or native
       // dialog focus restoration. Do not take back newly assigned focus.
@@ -140,6 +143,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
     }else{
       mobile=true;menu.setMode('inline')
       ;(mode==='drawer'?drawer!.host:inlineHost).append(content)
+      if(destroyed)return
       updateToggle()
       if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined))toggle.focus({preventScroll:true})
       if(firstMobile){firstMobile=false;if(options.defaultMobileOpen)setMobile(true)}
