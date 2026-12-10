@@ -47,9 +47,12 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
           checkedChanged=true
         }
       }
-      const ticket=checkedChanged?++revision:revision
+      // Topology changes do not supersede a cascade selection. Explicit
+      // checked-state changes and disposal still retire this publication.
+      const ticket=checkedChanged?++checkedRevision:checkedRevision
+      if(checkedChanged)revision++
       render()
-      if(checkedChanged&&!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])
+      if(checkedChanged&&!destroyed&&ticket===checkedRevision)options.onCheckedChange?.([...checked])
     },
     onError(node,error){options.onLoadError?.(node,error)},
   })
@@ -58,7 +61,8 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let checkStates:ReadonlyMap<string,TreeCheckState>|undefined
   const keys=(list:readonly string[])=>new Set(list.filter(key=>loader.has(key)))
   let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
-  let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,rows:TreeRow[]=[]
+  let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,checkedRevision=0,rows:TreeRow[]=[]
+  let windowPatching=false,renderPending=false
   const elements=new Map<string,HTMLElement>(),wrappers=new Map<string,HTMLElement>()
   const presentations=new Map<string,readonly unknown[]>()
   const virtual=options.virtual&&Number.isFinite(options.virtual.height)&&options.virtual.height>0?options.virtual:undefined
@@ -79,6 +83,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function checkedState(node:TreeNode){return checkStates?.get(node.id)??'false'}
   function render(){
     if(destroyed)return
+    if(windowPatching){renderPending=true;return}
     checkStates=checkIndex?.getStates(checked)
     const active=activeElementInTree(root)
     const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
@@ -96,6 +101,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       updateOffsets()
     }
     renderWindow(true)
+    if(destroyed)return
     renderSelection(false)
     if(status){const message=rows.length?'':query?(options.noResultsLabel??'No matching items'):(options.emptyLabel??'No items');status.hidden=rows.length>0;if(status.textContent!==message)status.textContent=message}
     if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined)){
@@ -162,11 +168,24 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       row.position,row.siblingCount,row.branch,row.expanded,loader.state(row.node)]
   }
   function renderWindow(reconcile=false){
+    if(destroyed||windowPatching)return
+    // Native removal can dispatch blur before the node is detached.
+    // Finish the keyed patch before a nested topology update can remove
+    // the same node or replace the row indices being traversed.
+    windowPatching=true
+    try{patchWindow(reconcile)}finally{windowPatching=false}
+    if(!destroyed&&renderPending){renderPending=false;render()}
+  }
+  function patchWindow(reconcile:boolean){
     if(destroyed)return
     const pinned=focused===undefined?undefined:indices.get(focused)
     const desired=virtual?treeWindowIndices(offsets,root.scrollTop,root.clientHeight||virtual.height,overscan,pinned===undefined?[]:[pinned]):rows.map((_,index)=>index)
     const wanted=new Set(desired.map(i=>rows[i]!.node.id))
-    for(const [id,wrapper] of wrappers)if(!wanted.has(id)){observer?.unobserve(wrapper);wrapper.remove();wrappers.delete(id);elements.delete(id);presentations.delete(id)}
+    for(const [id,wrapper] of wrappers)if(!wanted.has(id)){
+      observer?.unobserve(wrapper);wrapper.remove()
+      if(destroyed)return
+      wrappers.delete(id);elements.delete(id);presentations.delete(id)
+    }
     let cursor:ChildNode|null=window.firstChild
     for(const index of desired){
       const row=rows[index]!,id=row.node.id
@@ -177,6 +196,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
         if(!previous||nextPresentation.some((value,i)=>!Object.is(value,previous[i]))){
           if(cursor===wrapper)cursor=wrapper.nextSibling
           observer?.unobserve(wrapper);wrapper.remove()
+          if(destroyed)return
           wrappers.delete(id);elements.delete(id);presentations.delete(id);wrapper=undefined
         }
       }
@@ -190,6 +210,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
       }
       if(virtual){const position=offsets[index]+'px';if(wrapper.style.insetBlockStart!==position)wrapper.style.insetBlockStart=position}
       if(wrapper!==cursor)window.insertBefore(wrapper,cursor)
+      if(destroyed)return
       cursor=wrapper.nextSibling
     }
   }
@@ -269,7 +290,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function expand(row:TreeRow,open:boolean){if(destroyed||query||!row.branch||row.node.disabled||expanded.has(row.node.id)===open)return;if(open)expanded.add(row.node.id);else expanded.delete(row.node.id);const ticket=++revision;render();if(!destroyed&&ticket===revision)options.onExpandedChange?.([...expanded])}
   function select(row:TreeRow){
     const key=row.node.id;if(destroyed||row.node.disabled)return
-    if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onCheckedChange?.([...checked])}
+    if(mode==='check'){const group=checkIndex?.getLeaves(key)??[],remove=checkedState(row.node)==='true';if(!group.length)return;for(const id of group){if(remove)checked.delete(id);else checked.add(id)}const ticket=++checkedRevision;revision++;renderSelection();if(!destroyed&&ticket===checkedRevision)options.onCheckedChange?.([...checked])}
     else if(mode!=='none'){if(mode==='single'){if(selected.size===1&&selected.has(key))return;selected=new Set([key])}else if(selected.has(key))selected.delete(key);else selected.add(key);const ticket=++revision;renderSelection();if(!destroyed&&ticket===revision)options.onSelectedChange?.([...selected])}
   }
   function rowFor(event:Event){const target=(event.target as Element|null)?.closest?.('[data-tree-key]');if(!target||!window.contains(target))return undefined;const id=(target as HTMLElement).dataset.treeKey;return id!==undefined&&elements.get(id)===target?rows[indices.get(id)??-1]:undefined}
@@ -332,5 +353,5 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     search?.addEventListener('input',searchChanged);search?.addEventListener('keydown',searchKey)
     render()
   }catch(error){destroy();throw error}
-  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;renderSelection()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;renderSelection()}},setQuery,retry,destroy}
+  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;renderSelection()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;checkedRevision++;renderSelection()}},setQuery,retry,destroy}
 }
