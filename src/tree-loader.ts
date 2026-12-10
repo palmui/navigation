@@ -16,6 +16,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
   const known = new Map<string, T>()
   const loaded = new Map<string, readonly T[]>()
   const pending = new Map<string, AbortController>()
+  const checking = new Set<string>()
   const failed = new Set<string>()
   let destroyed = false
   const aborted=Symbol('aborted')
@@ -50,7 +51,12 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
     return pending.has(node.id) ? 'loading' : failed.has(node.id) ? 'error' : children(node) !== undefined ? 'loaded' : 'idle'
   }
   async function load(node: T): Promise<boolean> {
-    if (destroyed || known.get(node.id) !== node || node.disabled || !node.hasChildren || children(node) !== undefined || pending.has(node.id) || !options.loadChildren) return false
+    const id=node.id
+    if (destroyed || known.get(id) !== node || node.disabled || !node.hasChildren || pending.has(id) || checking.has(id) || !options.loadChildren) return false
+    // Reserve eligibility before calling the consumer resolver, so nested
+    // requests for the same node cannot supersede the first request.
+    checking.add(id)
+    try{if(children(node)!==undefined)return false}finally{checking.delete(id)}
     // The consumer's children resolver can dispose the loader synchronously.
     if (destroyed) return false
     const controller = new AbortController()
@@ -97,7 +103,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       if (destroyed) return
       destroyed = true
       for (const controller of pending.values()) controller.abort()
-      pending.clear();loaded.clear();failed.clear();known.clear()
+      pending.clear();checking.clear();loaded.clear();failed.clear();known.clear()
     },
   }
 }
