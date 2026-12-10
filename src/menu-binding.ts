@@ -160,7 +160,17 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
   function schedule(item:NavMenuElements,event:PointerEvent){
     if(destroyed||mode!=='popover'||event.pointerType!=='mouse'||!item.panel||!available(item.trigger))return
     cancel();const wait=open!==null||Date.now()-lastClosed<delay(options.skipDelayDuration,300)?0:delay(options.delayDuration,150)
-    timer=setTimeout(()=>{timer=undefined;change(item.value,false,true)},wait)
+    timer=setTimeout(()=>{
+      timer=undefined
+      if(destroyed||mode!=='popover')return
+      // The application may change the caller-owned DOM during the delay.
+      if(!root.isConnected||!root.contains(item.trigger)||!item.panel||!root.contains(item.panel)||
+        !item.content||!item.panel.contains(item.content)||!available(item.trigger)){
+        if(hovered===item.value){hovered=null;renderActive()}
+        return
+      }
+      change(item.value,false,true)
+    },wait)
   }
   function leave(event:PointerEvent){
     if(mode!=='popover'||event.pointerType!=='mouse')return
@@ -168,7 +178,11 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(target instanceof root.ownerDocument.defaultView!.Node&&(items.some(item=>item.trigger.contains(target))||itemFor(open)?.panel?.contains(target)))return
     if(itemFor(open)?.panel?.contains((root.getRootNode() as Document|ShadowRoot).activeElement))return
     hovered=null;renderActive()
-    cancel();timer=setTimeout(()=>{timer=undefined;change(null,false,true)},delay(options.closeDelay,150))
+    cancel();timer=setTimeout(()=>{
+      timer=undefined
+      // Focus may enter the panel after the pointer has left its trigger.
+      if(!destroyed&&mode==='popover'&&root.isConnected&&!itemFor(open)?.panel?.contains(activeElementInTree(root)))change(null,false,true)
+    },delay(options.closeDelay,150))
   }
   function focusPanel(item:NavMenuElements,last=false){
     if(!item.panel)return
