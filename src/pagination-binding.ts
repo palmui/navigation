@@ -31,7 +31,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   const motion=createPaginationDigits(digits)
   const items=new Map<PageItem,HTMLElement>()
   let previous:HTMLElement|undefined,next:HTMLElement|undefined
-  function control(old:HTMLElement|undefined,target:number,cls:string,label:string,text:string,unavailable:boolean,direction?:'previous'|'next'){
+  function control(old:HTMLElement|undefined,target:number,cls:string,label:string,text:string,unavailable:boolean,href:string|undefined,direction?:'previous'|'next'){
     const tag=options.hrefForPage&&!unavailable?'a':'button'
     let element=old
     if(!element||element.tagName.toLowerCase()!==tag){
@@ -43,7 +43,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     element.setAttribute('aria-label',label)
     element.dataset.page=String(target)
     if(direction)element.dataset.direction=direction
-    if(tag==='a')(element as HTMLAnchorElement).href=options.hrefForPage!(target)
+    if(tag==='a')(element as HTMLAnchorElement).href=href!
     else {(element as HTMLButtonElement).type='button';(element as HTMLButtonElement).disabled=unavailable}
     return element
   }
@@ -64,20 +64,43 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     if(destroyed)return
     const active=activeElementInTree(root)
     const focused=layout.contains(active)?active as HTMLElement:null
-    if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',disabled||page<=1,'previous')
-    if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',disabled||page>=total,'next')
+    // Resolve consumer callbacks before touching the keyed DOM. Any nested
+    // setter or destruction retires this render, including its labels and URLs.
+    const ticket=revision
+    const current=()=>!destroyed&&ticket===revision
+    const previousUnavailable=disabled||page<=1,nextUnavailable=disabled||page>=total
+    const href=(target:number,unavailable:boolean)=>!unavailable?options.hrefForPage?.(target):undefined
+    const previousHref=options.showPrevious!==false?href(page-1,previousUnavailable):undefined
+    if(!current())return
+    const nextHref=options.showNext!==false?href(page+1,nextUnavailable):undefined
+    if(!current())return
+    const pages=variant==='numbered'&&total?paginationItems(total,page):[]
+    const presentation=new Map<number,{name:string;href:string|undefined}>()
+    for(const key of pages)if(typeof key==='number'){
+      const label=labels?.pageLabel?.(key)
+      if(!current())return
+      const name=label??(typeof labels?.page==='function'?labels.page(key):pageText+' '+key)
+      if(!current())return
+      const url=href(key,disabled)
+      if(!current())return
+      presentation.set(key,{name,href:url})
+    }
+    const status=labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`
+    if(!current())return
+    if(options.showPrevious!==false)previous=control(previous,page-1,'palm-ui-pagination__arrow',labels?.previous??'Previous',labels?.previous??'Previous',previousUnavailable,previousHref,'previous')
+    if(options.showNext!==false)next=control(next,page+1,'palm-ui-pagination__arrow',labels?.next??'Next',labels?.next??'Next',nextUnavailable,nextHref,'next')
     const children:HTMLElement[]=[]
     if(previous)children.push(previous)
     if(variant==='numbered'&&total){
-      const pages=paginationItems(total,page),wanted=new Set(pages)
+      const wanted=new Set(pages)
       list.style.setProperty('--palm-ui-pagination-index',String(pages.indexOf(page)))
       for(const [key,li] of items)if(!wanted.has(key)){li.remove();items.delete(key)}
       for(const key of pages){
         let li=items.get(key)
         if(!li){li=make('li','palm-ui-pagination__item');items.set(key,li)}
         if(typeof key==='number'){
-          const name=labels?.pageLabel?.(key)??(typeof labels?.page==='function'?labels.page(key):pageText+' '+key)
-          const node=control(li.firstElementChild as HTMLElement|undefined,key,'palm-ui-pagination__page',name,String(key),disabled)
+          const {name,href}=presentation.get(key)!
+          const node=control(li.firstElementChild as HTMLElement|undefined,key,'palm-ui-pagination__page',name,String(key),disabled,href)
           if(key===page)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current')
           if(node.parentElement!==li)li.append(node)
         }else if(!li.firstChild){
@@ -93,7 +116,6 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     if(next)children.push(next)
     motion.update(page,animated)
     countText.textContent=String(total)
-    const status=labels?.status?.(page,total)??`${pageText} ${page} ${ofText} ${total}`
     if(announcement.textContent!==status)announcement.textContent=status
     syncChildren(layout,[...children,counter,announcement])
     if(!destroyed&&focused&&(!usable(focused)||activeElementInTree(root)!==focused)&&canRestoreFocus(root,focused)){
