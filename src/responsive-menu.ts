@@ -45,7 +45,7 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
   const items=[...entries]
   const mode=options.mobileMode??(drawer?'drawer':'inline')
   if(!view||mounted.has(root)||content.parentElement!==desktopHost||!root.contains(desktopHost)||!root.contains(inlineHost)||!root.contains(toggle)||
-     desktopHost===inlineHost||desktopHost.contains(inlineHost)||inlineHost.contains(desktopHost)||content.contains(toggle)||inlineHost.contains(toggle)||
+     desktopHost===inlineHost||desktopHost.contains(inlineHost)||inlineHost.contains(desktopHost)||desktopHost.contains(toggle)||inlineHost.contains(toggle)||
      !inlineHost.id||items.some(item=>!content.contains(item.trigger)||(item.panel&&!content.contains(item.panel)))||
      (mode==='drawer'&&!drawer)||(drawer&&(!root.contains(drawer.dialog)||!drawer.dialog.contains(drawer.panel)||!drawer.panel.contains(drawer.host)||
        drawer.dialog.contains(desktopHost)||drawer.dialog.contains(inlineHost)||drawer.dialog.contains(toggle)||!drawer.dialog.id))) {
