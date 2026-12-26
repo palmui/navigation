@@ -54,8 +54,8 @@ jobs:
         run: npm run test:coverage
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
-      - name: Verify responsive drawer focus in WebKit
-        run: npx playwright test --browser=webkit tests/browser/binding.spec.mjs tests/browser/responsive-menu-drawer-focus.spec.mjs --grep 'responsive drawer'
+      - name: Verify responsive drawer focus and tabs motion in WebKit
+        run: npx playwright test --browser=webkit tests/browser/binding.spec.mjs tests/browser/responsive-menu-drawer-focus.spec.mjs --grep 'responsive drawer|native tabs animate actual content'
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
       - name: Upload browser coverage

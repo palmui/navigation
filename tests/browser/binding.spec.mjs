@@ -168,21 +168,64 @@ test('native shared indicator fades without losing geometry and slides from the 
   await expect(marker).toBeHidden()
 })
 
-test('native tabs animate actual content, preserve panel DOM and honor reduced motion',async({page})=>{
-  await page.emulateMedia({reducedMotion:'no-preference'})
-  const first=page.locator('#ta'),last=page.locator('#tc'),panel=page.locator('#pc')
-  await page.evaluate(()=>document.getElementById('tabs').style.setProperty('--palm-tabs-motion-duration','2s'))
-  await first.focus();await page.keyboard.press('ArrowRight')
-  await expect(last).toHaveAttribute('aria-selected','true')
-  await expect.poll(()=>panel.evaluate(el=>el.getAnimations({subtree:true}).some(a=>a.id==='palm-ui-tabs-content'))).toBe(true)
-  await expect(panel).toHaveAttribute('data-animating')
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await expect(panel).not.toHaveAttribute('data-animating')
-  await expect(panel.locator('[aria-label="Name"]')).toHaveCount(0)
-  await page.evaluate(()=>tabs.setValue('a'))
-  await page.getByRole('textbox',{name:'Name'}).fill('retained')
-  await page.evaluate(()=>{tabs.setValue('c');tabs.setValue('a')})
-  await expect(page.getByRole('textbox',{name:'Name'})).toHaveValue('retained')
+// The fixture mounts its bindings in beforeEach. Set the starting preference
+// on the context, before that navigation creates any MediaQueryList objects.
+test.describe(()=>{
+  test.use({reducedMotion:'no-preference'})
+  test('native tabs animate actual content, preserve panel DOM and honor reduced motion',async({page})=>{
+    const root=page.locator('#tabs'),first=page.locator('#ta'),last=page.locator('#tc'),panel=page.locator('#pc')
+    const motion=await page.evaluateHandle(()=>matchMedia('(prefers-reduced-motion: reduce)'))
+    const original=await page.evaluateHandle(()=>({
+      first:document.getElementById('pa'),last:document.getElementById('pc'),input:document.querySelector('#pa input'),
+    }))
+    const owned=()=>root.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id==='palm-ui-tabs-content').length)
+    try{
+      expect(await motion.evaluate(query=>query.matches)).toBe(false)
+      await root.evaluate(el=>el.style.setProperty('--palm-tabs-motion-duration','60s'))
+      await first.focus();await page.keyboard.press('ArrowRight')
+      await expect(last).toHaveAttribute('aria-selected','true')
+      await expect(last).toBeFocused()
+      await expect(panel).toBeVisible()
+      await expect(page.locator('#pa')).toBeHidden()
+      expect(await page.evaluate(()=>tabs.value)).toBe('c')
+      await expect.poll(()=>panel.evaluate(el=>el.getAnimations({subtree:true}).some(a=>a.id==='palm-ui-tabs-content'))).toBe(true)
+      await expect(panel).toHaveAttribute('data-animating')
+      // Hold the real animation so natural completion cannot satisfy the
+      // cancellation assertion, even if the browser is busy.
+      const animation=await panel.evaluateHandle(el=>{
+        const current=el.getAnimations({subtree:true}).find(a=>a.id==='palm-ui-tabs-content')
+        if(!current)throw Error('Missing owned content animation')
+        current.pause()
+        return current
+      })
+      try{
+        await expect.poll(()=>animation.evaluate(a=>a.playState)).toBe('paused')
+        await page.emulateMedia({reducedMotion:'reduce'})
+        // Observe an existing query, not a fresh one that can update earlier.
+        await expect.poll(()=>motion.evaluate(query=>query.matches)).toBe(true)
+        await expect.poll(()=>animation.evaluate(a=>a.playState)).toBe('idle')
+        await expect.poll(owned).toBe(0)
+        await expect(panel).not.toHaveAttribute('data-animating')
+        await expect(last).toBeFocused()
+        await expect(last).toHaveAttribute('aria-selected','true')
+        await expect(panel).toBeVisible()
+      }finally{await animation.dispose()}
+      await expect(panel.locator('[aria-label="Name"]')).toHaveCount(0)
+      await page.evaluate(()=>tabs.setValue('a'))
+      await expect(first).toHaveAttribute('aria-selected','true')
+      await page.getByRole('textbox',{name:'Name'}).fill('retained')
+      for(const value of ['c','a']){
+        await page.evaluate(value=>tabs.setValue(value),value)
+        await expect(page.locator('#t'+value)).toHaveAttribute('aria-selected','true')
+        await expect(page.locator('#p'+value)).toBeVisible()
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+        expect(await owned()).toBe(0)
+        await expect(root.locator('[data-animating]')).toHaveCount(0)
+      }
+      await expect(page.getByRole('textbox',{name:'Name'})).toHaveValue('retained')
+      expect(await page.evaluate(initial=>initial.first===document.getElementById('pa')&&initial.last===document.getElementById('pc')&&initial.input===document.querySelector('#pa input'),original)).toBe(true)
+    }finally{await original.dispose();await motion.dispose()}
+  })
 })
 
 test('native pagination retains indicator, arrows and live region with an animated counter',async({page})=>{
