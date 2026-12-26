@@ -63,6 +63,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
   let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,checkedRevision=0,rows:TreeRow[]=[]
   let windowPatching=false,renderPending=false
+  let fallbackAttributes:{tabindex:string|null;marker:string|null}|undefined
   const elements=new Map<string,HTMLElement>(),wrappers=new Map<string,HTMLElement>()
   const presentations=new Map<string,readonly unknown[]>()
   const virtual=options.virtual&&Number.isFinite(options.virtual.height)&&options.virtual.height>0?options.virtual:undefined
@@ -81,12 +82,30 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   if(search&&root.id)search.setAttribute('aria-controls',root.id)
   if(status)status.setAttribute('role','status')
   function checkedState(node:TreeNode){return checkStates?.get(node.id)??'false'}
+  function setEmptyFallback(enabled:boolean){
+    if(enabled){
+      if(fallbackAttributes)return
+      const original={tabindex:root.getAttribute('tabindex'),marker:root.getAttribute('data-tree-focus-fallback')}
+      fallbackAttributes=original
+      root.setAttribute('data-tree-focus-fallback','')
+      if(!destroyed&&fallbackAttributes===original)root.tabIndex=0
+    }else if(fallbackAttributes){
+      const original=fallbackAttributes
+      fallbackAttributes=undefined
+      restoreAttribute(root,'data-tree-focus-fallback',original.marker)
+      restoreAttribute(root,'tabindex',original.tabindex)
+    }
+  }
+  function searchAvailable(){
+    return search?.isConnected&&!search.matches(':disabled')&&search.getClientRects().length>0&&
+      !search.closest('[inert]')&&view?.getComputedStyle(search).visibility==='visible'
+  }
   function render(){
     if(destroyed)return
     if(windowPatching){renderPending=true;return}
     checkStates=checkIndex?.getStates(checked)
     const active=activeElementInTree(root)
-    const hadFocus=window.contains(active),retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
+    const hadFocus=window.contains(active)||active===root&&fallbackAttributes!==undefined,retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     const previousRows=rows
     rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
     // Build navigation indices only when the visible topology changes.
@@ -118,10 +137,25 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(destroyed)return
     renderSelection(false)
     if(status){const message=rows.length?'':query?(options.noResultsLabel??'No matching items'):(options.emptyLabel??'No items');status.hidden=rows.length>0;if(status.textContent!==message)status.textContent=message}
+    if(destroyed)return
+    if(!available.length&&!searchAvailable())setEmptyFallback(true)
     if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined)){
       const retry=retryFocus===undefined?undefined:[...window.querySelectorAll<HTMLButtonElement>('[data-tree-retry]')].find(el=>el.dataset.treeRetry===retryFocus)
-      if(retry)retry.focus({preventScroll:true});else if(focused!==undefined)focus(focused,false);else search?.focus({preventScroll:true})
+      if(retry)retry.focus({preventScroll:true})
+      else if(focused!==undefined)focus(focused,false)
+      else if(active!==root||!fallbackAttributes){
+        // Native focus() may fail (disabled, hidden, inert, detached search).
+        // If a focus handler selected another owner, do not steal it back.
+        search?.focus({preventScroll:true})
+        if(!destroyed&&search&&activeElementInTree(search)===search)setEmptyFallback(false)
+        else if(!destroyed&&focused===undefined&&canRestoreFocus(root,active??undefined)){
+          setEmptyFallback(true)
+          if(!destroyed&&focused===undefined&&canRestoreFocus(root,active??undefined))root.focus({preventScroll:true})
+        }
+      }
     }
+    // Move focus to the restored row before removing the temporary host stop.
+    if(!destroyed&&available.length)setEmptyFallback(false)
     scheduleLoads()
   }
   function renderSelection(recompute=true){
@@ -362,6 +396,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     search?.removeEventListener('input',searchChanged);search?.removeEventListener('keydown',searchKey)
     if(search){restoreAttribute(search,'aria-controls',searchControls);mountedSearch.delete(search)}
     if(status){restoreAttribute(status,'role',statusRole);status.hidden=statusHidden??false;status.textContent=statusText??null;mountedStatus.delete(status)}
+    setEmptyFallback(false)
     for(const [name,value] of rootAttributes)restoreAttribute(root,name,value)
     if(!hadListClass)root.classList.remove('palm-ui-tree__list')
     window.remove();elements.clear();wrappers.clear();presentations.clear();heights.clear();measuredPresentations.clear();indices.clear();enabledIndices.clear();firstChildren.clear();rows=[];available=[];mountedTrees.delete(root)

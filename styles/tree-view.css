@@ -9,6 +9,14 @@
 }
 .palm-ui-tree__list { display: grid; gap: var(--palm-space-1); min-inline-size: 0; }
 .palm-ui-tree__list:empty { display: none; }
+.palm-ui-tree__list[data-tree-focus-fallback] {
+  min-block-size: var(--palm-ui-tree-row-height, var(--palm-control-height));
+  border-radius: var(--palm-radius-control);
+}
+.palm-ui-tree__list[data-tree-focus-fallback]:focus-visible {
+  outline: var(--palm-control-indicator-width) solid var(--palm-color-focus);
+  outline-offset: calc(-1 * var(--palm-control-indicator-width));
+}
 .palm-ui-tree__window, .palm-ui-tree__item { display: contents; }
 .palm-ui-tree__list[data-virtual] { display: block; overflow: auto; overflow-anchor: none; }
 .palm-ui-tree__list[data-virtual] .palm-ui-tree__window { display: block; position: relative; }
