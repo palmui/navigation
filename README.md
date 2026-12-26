@@ -55,6 +55,10 @@ Responsive NavMenu switches at a strict fractional border-box breakpoint (width 
 
 If an application synchronously changes selection during a Tabs DOM reaction, the most recent refresh owns tab and panel presentation and focus; superseded selection activations do not emit onChange. Tabs with a `.palm-ui-tabs-scroll` wrapper reveal the active tab when the selected value or viewport size changes, independently of whether an indicator is present. `revealHorizontalTarget` uses physical geometry and a relative horizontal scroll delta for both LTR and RTL, without scrolling ancestors or animating against the user's active layout. Native and framework adapters can share this utility through `@palmui/navigation` or `@palmui/navigation/indicator`.
 
+## Browser coverage
+
+After building the package, run `npm run test:browser:coverage` with Chromium installed. The runner independently discovers the entire configured browser suite and verifies that every discovered test has one passing final attempt with its own coverage attachment. Missing or extra identities, skips, expected failures, missing or reused captures, and failed runs prevent a coverage summary. Failed retry attempts are not merged; the summary records the number of retried tests. The `coverage/browser` artifact contains the discovery and execution manifests and the coverage report. Metrics describe served JavaScript, and V8 ranges are not semantic branch or mutation scores.
+
 ## Component guides
 
 [tabs](https://github.com/palmui/palmui.github.io/blob/main/docs/components/tabs.md) · [pagination](https://github.com/palmui/palmui.github.io/blob/main/docs/components/pagination.md) · [tree view](https://github.com/palmui/palmui.github.io/blob/main/docs/components/tree-view.md) · [nav menu](https://github.com/palmui/palmui.github.io/blob/main/docs/components/nav-menu.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/navigation). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.

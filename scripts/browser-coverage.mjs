@@ -14,7 +14,7 @@ export async function collectFiles(root, predicate) {
   return result.sort();
 }
 
-export async function summarizeBrowserCoverage(captures, distRoot, outputRoot, { allowUnobserved = false } = {}) {
+export async function summarizeBrowserCoverage(captures, distRoot, outputRoot, { allowUnobserved = false, testSuite } = {}) {
   const expected = new Set((await collectFiles(distRoot, path => path.endsWith('.js')))
     .map(path => relative(distRoot, path).replaceAll('\\', '/')));
   if (!expected.size || !captures.length) throw new Error('Missing compiled modules or browser captures');
@@ -63,7 +63,7 @@ export async function summarizeBrowserCoverage(captures, distRoot, outputRoot, {
     rows.push({ file: key, lines: summary.lines, functions: summary.functions, v8Blocks: summary.branches });
   }
   const summary = map.getCoverageSummary().toJSON();
-  const report = { scope: missing.length ? 'observed modules only' : 'all compiled modules', compiledModules: expected.size, observedModules: rows.length, unobservedModules: missing, modules: rows, captures: captures.length, lines: summary.lines, functions: summary.functions, v8Blocks: summary.branches };
+  const report = { scope: missing.length ? 'observed modules only' : 'all compiled modules', compiledModules: expected.size, observedModules: rows.length, unobservedModules: missing, modules: rows, captures: captures.length, ...(testSuite ? { testSuite } : {}), lines: summary.lines, functions: summary.functions, v8Blocks: summary.branches };
   await mkdir(outputRoot, { recursive: true });
   await writeFile(join(outputRoot, 'summary.json'), JSON.stringify(report, null, 2));
   await writeFile(join(outputRoot, 'coverage-final.json'), JSON.stringify(map.toJSON()));

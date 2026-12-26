@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { BROWSER_COVERAGE_ATTACHMENT } from '../../scripts/browser-coverage-inventory.mjs';
 
 export { expect };
 export const test = base.extend({
@@ -19,7 +20,9 @@ export const test = base.extend({
         } catch { return false; }
       });
       if (!entries.length) throw new Error('No package module coverage captured: ' + info.title);
-      await writeFile(info.outputPath('browser-coverage.json'), JSON.stringify(entries));
+      const path = info.outputPath('browser-coverage.json');
+      await writeFile(path, JSON.stringify(entries));
+      await info.attach(BROWSER_COVERAGE_ATTACHMENT, { path, contentType: 'application/json' });
     }
   }, { auto: true }],
 });
