@@ -13,6 +13,7 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
     page.on('pageerror',error=>errors.push(error.message))
     const result=await page.evaluate(async({mode,virtual,action})=>{
       const {mountTreeView}=await import('/dist/index.js')
+      const {onTreeRowRetirement}=await import('/tests/browser/tree-row-retirement.mjs')
       const shell=document.createElement('section'),outside=document.createElement('button')
       outside.textContent='External action';document.body.append(shell,outside)
       let scope=shell
@@ -25,7 +26,7 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
       style.textContent='[role=treeitem]{display:block;height:56px;box-sizing:border-box}[data-virtual]{overflow:auto;display:block}[data-virtual] .palm-ui-tree__window{position:relative;display:block}[data-virtual] .palm-ui-tree__item{position:absolute;inset-inline:0;min-height:56px}'
       scope.append(style,root)
       const requests=[],changes=[],loadErrors=[]
-      let replacement,calls=0
+      let replacement,disarm,calls=0
       const binding=mountTreeView(root,{
         nodes:[{id:'a',label:'Branch A',hasChildren:true},{id:'b',label:'Branch B',hasChildren:true}],
         selectionMode:'check',expanded:['a','b'],checked:['a','b'],
@@ -50,7 +51,7 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
         initial.focus()
         if(root.getRootNode().activeElement!==initial)throw Error('Initial focus was not established')
         const before=read()
-        if(action!=='ordinary')initial.addEventListener('blur',()=>{
+        if(action!=='ordinary')disarm=onTreeRowRetirement(initial,()=>{
           calls++
           if(action==='collapse')binding.setExpanded(['b'])
           if(action==='query')binding.setQuery('branch b')
@@ -61,7 +62,7 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
             binding.destroy()
             replacement=mountTreeView(root,{nodes:[{id:'new',label:'New'}],selectionMode:'check',checked:['new']})
           }
-        },{once:true})
+        })
         requests.find(r=>r.id==='a').resolve([{id:'child',label:'Child'}])
         await settle()
         const first=read(),signals=requests.map(r=>[r.id,r.signal.aborted])
@@ -77,7 +78,7 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
         binding.setQuery('');binding.setExpanded(['a','b'])
         await settle()
         return {before,first,second,revealed:read(),signals,requests:requests.map(r=>r.id)}
-      }finally{replacement?.destroy();binding.destroy();shell.remove();outside.remove()}
+      }finally{disarm?.();replacement?.destroy();binding.destroy();shell.remove();outside.remove()}
     },{mode,virtual,action})
     const branch=(id,checked='true',expanded='true',busy=null)=>[id,checked,expanded,busy]
     const leaf=(id,checked='true')=>[id,checked,null,null]

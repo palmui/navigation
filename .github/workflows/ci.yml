@@ -56,6 +56,10 @@ jobs:
       - run: npm run test:browser
       - name: Verify responsive drawer focus and tabs motion in WebKit
         run: npx playwright test --browser=webkit tests/browser/binding.spec.mjs tests/browser/responsive-menu-drawer-focus.spec.mjs --grep 'responsive drawer|native tabs animate actual content'
+      - name: Verify TreeView focus and nonvirtual load reentrancy in WebKit
+        run: |
+          npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs
+          npx playwright test --browser=webkit tests/browser/tree-checked-reentrancy.spec.mjs tests/browser/tree-load-scheduling.spec.mjs --grep 'virtual=false'
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
       - name: Upload browser coverage

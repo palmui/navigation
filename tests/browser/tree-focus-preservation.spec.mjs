@@ -11,6 +11,7 @@ for(const mode of ['document','open','closed']){
       test(`native tree ${scenario} in ${mode} (${virtual?'virtual':'regular'}) ${handoff?'respects application focus':'restores tree focus'}`,async({page})=>{
         await page.evaluate(async({mode,scenario,virtual,handoff})=>{
           const {mountTreeView}=await import('/dist/index.js')
+          const {onTreeRowRetirement}=await import('/tests/browser/tree-row-retirement.mjs')
           const outer=document.createElement('section'),outside=document.createElement('button')
           outside.textContent='External action';document.body.append(outer,outside)
           let scope=outer
@@ -62,8 +63,8 @@ for(const mode of ['document','open','closed']){
             }
             if(!retained)throw Error('End row was not retained at the settled scroll position before navigation')
           }
-          let blur=0
-          if(handoff)initial.addEventListener('blur',()=>{blur++;outside.focus()},{once:true})
+          let retirements=0
+          const disarm=handoff?onTreeRowRetirement(initial,()=>{retirements++;outside.focus()}):undefined
           window.treeFocusAudit={
             collapse:()=>tree.setExpanded([]),
             result:()=>{
@@ -74,10 +75,10 @@ for(const mode of ['document','open','closed']){
                 targetState:collapse?target.getAttribute('aria-expanded')==='false':!!target,
                 retained:scenario!=='retained-end'||target===retained,
                 tabStops:[...host.querySelectorAll('[role=treeitem]')].filter(row=>row.tabIndex===0).map(row=>row.getAttribute('aria-label')),
-                blur,
+                retirements,
               }
             },
-            destroy:()=>{tree.destroy();outer.remove();outside.remove();delete window.treeFocusAudit},
+            destroy:()=>{disarm?.();tree.destroy();outer.remove();outside.remove();delete window.treeFocusAudit},
           }
         },{mode,scenario,virtual,handoff})
         try{
@@ -87,7 +88,7 @@ for(const mode of ['document','open','closed']){
             focus:handoff?'outside':'target',
             removed:true,targetState:true,retained:true,
             tabStops:[scenario==='collapse'?'Parent':'Row 299'],
-            blur:handoff?1:0,
+            retirements:handoff?1:0,
           })
         }finally{await page.evaluate(()=>window.treeFocusAudit?.destroy())}
       })

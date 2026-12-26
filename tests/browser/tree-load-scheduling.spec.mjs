@@ -7,13 +7,14 @@ test.beforeEach(async({page})=>{
 
 for(const mode of ['document','open','closed'])
 for(const virtual of [false,true])
-for(const origin of ['blur','provider'])
+for(const origin of ['retirement','provider'])
 for(const action of ['ordinary','collapse-b','collapse-all','query','switch','select','destroy','remount']){
   test('tree schedules current expanded branches after '+origin+' '+action+' in '+mode+' virtual='+virtual,async({page})=>{
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
     const result=await page.evaluate(async({mode,virtual,origin,action})=>{
       const {mountTreeView}=await import('/dist/index.js')
+      const {onTreeRowRetirement}=await import('/tests/browser/tree-row-retirement.mjs')
       const shell=document.createElement('section')
       document.body.append(shell)
       let scope=shell
@@ -27,7 +28,7 @@ for(const action of ['ordinary','collapse-b','collapse-all','query','switch','se
       scope.append(style,root)
       const nodes=['a','b','c'].map(id=>({id,label:'Branch '+id.toUpperCase(),hasChildren:true}))
       const requests=[],loadErrors=[],changes=[]
-      let binding,replacement,calls=0
+      let binding,replacement,disarm,calls=0
       function react(){
         calls++
         if(action==='collapse-b')binding.setExpanded(['a'])
@@ -63,7 +64,7 @@ for(const action of ['ordinary','collapse-b','collapse-all','query','switch','se
         const initial=root.querySelector('[data-tree-key="a"]')
         initial.focus()
         if(root.getRootNode().activeElement!==initial)throw Error('Initial focus was not established')
-        if(origin==='blur'&&action!=='ordinary')initial.addEventListener('blur',react,{once:true})
+        if(origin==='retirement'&&action!=='ordinary')disarm=onTreeRowRetirement(initial,react)
         await settle()
         const first=read()
         if(['destroy','remount'].includes(action)){
@@ -77,11 +78,11 @@ for(const action of ['ordinary','collapse-b','collapse-all','query','switch','se
         for(const request of requests)request.resolve([{id:request.id+'-child',label:'Child '+request.id.toUpperCase()}])
         await settle()
         return {first,resumed,final:read()}
-      }finally{replacement?.destroy();binding.destroy();shell.remove()}
+      }finally{disarm?.();replacement?.destroy();binding.destroy();shell.remove()}
     },{mode,virtual,origin,action})
     const retired=['destroy','remount'].includes(action)
     const requests=['ordinary','select'].includes(action)?['a','b']:action==='switch'?['a','c']:
-      retired&&origin==='blur'?[]:['a']
+      retired&&origin==='retirement'?[]:['a']
     const expanded={'collapse-b':['a'],'collapse-all':[],switch:['a','c'],remount:[]}[action]??['a','b']
     expect(result.first).toMatchObject({
       requests,signals:requests.map(()=>retired),expanded,
