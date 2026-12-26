@@ -142,9 +142,11 @@ export function mountResponsiveNavMenu(elements: ResponsiveNavMenuElements, entr
       // its caller-owned subtree is being moved.
       if(destroyed)return
       mobile=false;menu.setMode('popover');updateToggle();syncOutside()
-      // Moving caller-owned DOM can run custom-element reactions or native
-      // dialog focus restoration. Do not take back newly assigned focus.
-      if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined))items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
+      // Native dialog close can restore focus to the toggle we are retiring.
+      // Treat that as navigation-owned focus, not as an application handoff.
+      // A new focus elsewhere (including an enclosing tree) still wins.
+      const previousFocus=mode==='drawer'&&activeElementInTree(root)===toggle?toggle:active??undefined
+      if(hadFocus&&!destroyed&&canRestoreFocus(root,previousFocus))items.find(item=>!item.trigger.matches(':disabled,[aria-disabled="true"]'))?.trigger.focus({preventScroll:true})
     }else{
       mobile=true;menu.setMode('inline')
       ;(mode==='drawer'?drawer!.host:inlineHost).append(content)
