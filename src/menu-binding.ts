@@ -33,6 +33,8 @@ export interface NavMenuBinding{readonly open:string|null;readonly value:string|
 const focusSelector='a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]'
 const available=(el:HTMLElement)=>!el.matches(':disabled,[aria-disabled="true"]')&&!el.closest('[hidden],[inert]')&&!!el.getClientRects().length&&el.ownerDocument.defaultView?.getComputedStyle(el).visibility==='visible'
 const focusables=(root:HTMLElement)=>[...root.querySelectorAll<HTMLElement>(focusSelector)].filter(available)
+// Arrow navigation may use programmatically focusable entries; Tab may not.
+const tabbables=(root:HTMLElement)=>focusables(root).filter(element=>element.tabIndex>=0)
 const modifiedLink=(element:HTMLElement,event:MouseEvent)=>element.matches('a[href]')&&(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)
 const delay=(value:number|undefined,fallback:number)=>Number.isFinite(value)?Math.max(0,Math.min(value!,2147483647)):fallback
 /** Native website navigation. Links keep their normal semantics; popup positioning is shared with @palmui/popover. */
@@ -201,14 +203,15 @@ export function mountNavMenu(root:HTMLElement,entries:readonly NavMenuElements[]
     if(item.panel&&['ArrowDown','ArrowUp'].includes(event.key)){
       event.preventDefault();if(change(item.value,false,true)&&open===item.value)focusPanel(item,event.key==='ArrowUp')
     }else if(event.key==='Escape'&&open!==null){event.preventDefault();event.stopPropagation();change(null,true,true)}
-    else if(event.key==='Tab'&&!event.shiftKey&&open===item.value&&item.panel&&focusables(item.panel).length){
-      event.preventDefault();focusPanel(item)
+    else if(event.key==='Tab'&&!event.shiftKey&&open===item.value&&item.panel){
+      const first=tabbables(item.panel)[0]
+      if(first){event.preventDefault();first.focus({preventScroll:true})}
     }
   }
   function panelKey(event:KeyboardEvent,item:NavMenuElements){
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||!item.panel)return
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();change(null,true,true);return}
-    const nodes=focusables(item.panel),index=nodes.indexOf(event.target as HTMLElement)
+    const nodes=event.key==='Tab'?tabbables(item.panel):focusables(item.panel),index=nodes.indexOf(event.target as HTMLElement)
     if(index<0)return
     if(event.key==='Tab'&&event.shiftKey&&index===0){event.preventDefault();change(null,true,true);return}
     if(event.key==='Tab'&&!event.shiftKey&&index===nodes.length-1){
