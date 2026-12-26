@@ -14,7 +14,7 @@ export interface TreeLoaderOptions<T extends TreeNode> {
 /** Owns loaded children, globally unique node IDs and cancellation. The renderer owns expansion. */
 export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<T>) {
   const known = new Map<string, T>()
-  const loaded = new Map<string, readonly T[]>()
+  const ownedChildren = new Map<T, readonly T[] | undefined>()
   const pending = new Map<string, AbortController>()
   const checking = new Set<string>()
   const failed = new Set<string>()
@@ -26,7 +26,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
 
   // Validate a complete batch before making any ID visible. Iterative traversal
   // also rejects repeated references and cycles, without recursing into malformed data.
-  function validate(nodes: readonly T[]): Map<string, T> {
+  function validate(nodes: readonly T[], snapshots?: Map<T, readonly T[] | undefined>): Map<string, T> {
     if (!Array.isArray(nodes)) throw new TypeError('Tree children must be an array')
     const batch = new Map<string, T>(), stack = [...nodes].reverse()
     while (stack.length) {
@@ -37,15 +37,19 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       if (destroyed) break
       if (children !== undefined) {
         if (!Array.isArray(children)) throw new TypeError('Tree children must be an array')
-        for (let i=children.length-1;i>=0;i--) stack.push(children[i]!)
-      }
+        // A lazy response owns every child list it validates, not just
+        // the top-level provider array. Copy before visiting descendants.
+        const list = snapshots ? Object.freeze([...children]) : children
+        snapshots?.set(node, list)
+        for (let i=list.length-1;i>=0;i--) stack.push(list[i]!)
+      } else snapshots?.set(node, undefined)
     }
     return batch
   }
   for (const [id,node] of validate(options.nodes)) known.set(id,node)
 
   function children(node: T): readonly T[] | undefined {
-    return options.children(node) ?? loaded.get(node.id)
+    return ownedChildren.has(node) ? ownedChildren.get(node) : options.children(node)
   }
   function state(node: T): TreeLoadState {
     return pending.has(node.id) ? 'loading' : failed.has(node.id) ? 'error' : children(node) !== undefined ? 'loaded' : 'idle'
@@ -65,6 +69,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
     notify(options.onChange,node,'loading')
     if (!current()) return false
     let result: readonly T[], batch: Map<string,T>
+    const snapshots = new Map<T, readonly T[] | undefined>()
     try {
       let release=()=>{}
       const cancellation=new Promise<typeof aborted>(resolve=>{
@@ -76,11 +81,11 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       let response:readonly T[]|typeof aborted
       try{response=await Promise.race([options.loadChildren(node,{signal:controller.signal}),cancellation])}finally{release()}
       if(response===aborted||!current())return false
-      // Validate and commit the same root list, even if a resolver changes
-      // the provider's original array while walking the batch.
+      // Validate and commit exactly the same topology, even if a resolver
+      // changes a provider array during traversal.
       if(!Array.isArray(response))throw new TypeError('Tree children must be an array')
-      result=[...response]
-      batch=validate(result)
+      result=Object.freeze([...response])
+      batch=validate(result,snapshots)
       if(!current())return false
     } catch (error) {
       if (!current()) return false
@@ -91,7 +96,8 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
     }
     pending.delete(node.id)
     for (const [id,child] of batch) known.set(id,child)
-    loaded.set(node.id,result)
+    for (const [child,list] of snapshots) ownedChildren.set(child,list)
+    ownedChildren.set(node,result)
     notify(options.onChange,node,'loaded')
     return true
   }
@@ -103,7 +109,7 @@ export function createTreeLoader<T extends TreeNode>(options: TreeLoaderOptions<
       if (destroyed) return
       destroyed = true
       for (const controller of pending.values()) controller.abort()
-      pending.clear();checking.clear();loaded.clear();failed.clear();known.clear()
+      pending.clear();checking.clear();ownedChildren.clear();failed.clear();known.clear()
     },
   }
 }

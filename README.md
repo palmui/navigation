@@ -33,7 +33,7 @@ Programmatic setters are silent. Destroy releases event listeners and observers;
 
 `mountNavMenu(root, [{value,trigger,panel?,content?}], options)` enhances existing website navigation. Each disclosure trigger is a button with its own identified panel and inner content. It shares popup geometry with @palmui/popover, supports pointer delays, keyboard focus, outside dismissal and an inline mode for responsive layouts. Use `data-nav-value` on selectable entries and `data-close-on-select="false"` to retain the panel. Native links are not intercepted. The application chooses when to call `setMode('inline')` and owns any mobile drawer, icons and custom animated indicator.
 
-The generic `createTreeLoader` API can also be reused by framework adapters. Its async callbacks publish loading/loaded/error state; a rejected or invalid load is retryable, and successfully loaded children are cached for the binding lifetime.
+The generic `createTreeLoader` API can also be reused by framework adapters. Its async callbacks publish loading/loaded/error state; a rejected or invalid load is retryable, and successfully loaded topology is cached for the binding lifetime: the loader snapshots the provider response and every nested child list, retains the original node objects, and publishes them only after validating the entire batch. Mutating provider arrays after validation does not change the loaded tree.
 
 The native virtual window retains the focused row, measures rendered heights with ResizeObserver and adjusts the scroll anchor when estimates are corrected. Optional estimatedRowHeight and overscan tune the window. Without ResizeObserver it uses the configured estimate.
 
