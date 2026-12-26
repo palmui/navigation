@@ -38,10 +38,29 @@ for(const mode of ['document','open','closed']){
           if(ownRoot.activeElement!==initial)throw Error('Initial focus was not established')
           let retained
           if(scenario==='retained-end'){
-            host.scrollTop=host.scrollHeight
-            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-            retained=host.querySelector('[aria-label="Row 299"]')
-            if(!retained)throw Error('End row was not retained before navigation')
+            const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+            // Let the browser finish the initial native focus scroll before
+            // deliberately moving the viewport away from the focused row.
+            await frame();await frame()
+            if(ownRoot.activeElement!==initial)throw Error('Initial focus was lost before setup scroll')
+            const intendedTop=host.scrollHeight-host.clientHeight
+            if(intendedTop<=0)throw Error('Expected a scrollable virtual viewport')
+            host.scrollTop=intendedTop
+            let candidate,position
+            for(let attempt=0;attempt<25;attempt++){
+              await frame()
+              const end=host.querySelector('[aria-label="Row 299"]')
+              // Measuring newly mounted rows can change the total height.
+              // Require the requested end offset, or its new clamped value,
+              // rather than chasing a moving maximum with extra scroll writes.
+              const top=host.scrollTop
+              const reached=top>=Math.min(intendedTop,host.scrollHeight-host.clientHeight)-1
+              if(reached&&end&&ownRoot.activeElement===initial){
+                if(end===candidate&&Math.abs(top-position)<=1){retained=end;break}
+                candidate=end;position=top
+              }else candidate=undefined
+            }
+            if(!retained)throw Error('End row was not retained at the settled scroll position before navigation')
           }
           let blur=0
           if(handoff)initial.addEventListener('blur',()=>{blur++;outside.focus()},{once:true})
