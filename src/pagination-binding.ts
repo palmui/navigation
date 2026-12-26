@@ -168,14 +168,18 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
       else options.onChange?.(page)
     }
   }
+  function ownedButton(target:EventTarget|null){
+    const button=(target as Element|null)?.closest?.<HTMLButtonElement>('button[data-page]')
+    return button&&layout.contains(button)&&!button.matches(':disabled')?button:undefined
+  }
   function click(event:MouseEvent){
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
-    const target=(event.target as Element|null)?.closest?.('button[data-page]')
-    if(target&&layout.contains(target)&&!target.matches(':disabled'))change(Number((target as HTMLElement).dataset.page))
+    const target=ownedButton(event.target)
+    if(target)change(Number(target.dataset.page))
   }
   function key(event:KeyboardEvent){
     if(options.hrefForPage||disabled||destroyed||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
-    if(event.target!==root&&!(event.target as Element|null)?.closest?.('button[data-page]'))return
+    if(event.target!==root&&!ownedButton(event.target))return
     const target=pageKey(event.key,page,total,doc.defaultView?.getComputedStyle(root).direction==='rtl')
     if(target===undefined)return
     const focused=activeElementInTree(root)
