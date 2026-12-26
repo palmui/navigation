@@ -13,6 +13,7 @@ for(const mode of ['document','open','closed']){
       test(`native pagination preserves ${handoff==='none'?'ordinary page focus':handoff+' application focus'} during ${scenario} in ${mode}`,async({page})=>{
         await page.evaluate(async({mode,scenario,handoff,callbackScenarios,removalScenarios})=>{
           const {mountPagination}=await import('/dist/index.js')
+          const {onElementRetirement}=await import('/tests/browser/element-retirement.mjs')
           const outer=document.createElement('section'),outside=document.createElement('button')
           outside.textContent='External action';document.body.append(outer,outside)
           let scope=outer
@@ -34,9 +35,8 @@ for(const mode of ['document','open','closed']){
           const ownRoot=root.getRootNode(),initial=root.querySelector('[aria-current="page"]')
           initial.focus()
           if(ownRoot.activeElement!==initial)throw Error('Initial focus was not established')
-          if(handoff!=='none'&&removalScenarios.includes(scenario)){
-            initial.addEventListener('blur',()=>{reactions++;target.focus()},{once:true})
-          }
+          const disarm=handoff!=='none'&&removalScenarios.includes(scenario)
+            ?onElementRetirement(initial,()=>{reactions++;target.focus()}):undefined
           window.paginationFocusAudit={
             setPage:()=>pagination.setPage(12),
             setTotal:()=>pagination.setTotal(12),
@@ -46,7 +46,7 @@ for(const mode of ['document','open','closed']){
               current:[...root.querySelectorAll('[aria-current="page"]')].map(element=>Number(element.dataset.page)),
               removed:!root.contains(initial),status:root.querySelector('[role=status]').textContent,reactions,
             }),
-            destroy:()=>{pagination.destroy();outer.remove();outside.remove();delete window.paginationFocusAudit},
+            destroy:()=>{disarm?.();pagination.destroy();outer.remove();outside.remove();delete window.paginationFocusAudit},
           }
         },{mode,scenario,handoff,callbackScenarios,removalScenarios})
         try{

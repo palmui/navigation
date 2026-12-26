@@ -21,6 +21,7 @@ for(const action of ['setPage','setTotal','disable','destroy','remount','same','
     page.on('pageerror',error=>errors.push(error.message))
     const result=await page.evaluate(async({mode,action})=>{
       const {mountPagination}=await import('/dist/index.js')
+      const {onElementRetirement}=await import('/tests/browser/element-retirement.mjs')
       const shell=document.createElement('section'),outside=document.createElement('button')
       document.body.append(shell,outside)
       let scope=shell
@@ -45,7 +46,7 @@ for(const action of ['setPage','setTotal','disable','destroy','remount','same','
       old.focus()
       if(root.getRootNode().activeElement!==old)throw Error('Initial focus was not established')
       let calls=0
-      old.addEventListener('blur',()=>{
+      const disarm=onElementRetirement(old,()=>{
         calls++
         if(action==='setPage')binding.setPage(12)
         if(action==='setTotal')binding.setTotal(3)
@@ -62,7 +63,7 @@ for(const action of ['setPage','setTotal','disable','destroy','remount','same','
         if(action==='nested-key')root.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}))
         if(action==='local-focus')local.focus()
         if(action==='outer-focus')outside.focus()
-      },{once:true})
+      })
       try{
         binding.setPage(2)
         const focus=root.getRootNode().activeElement
@@ -72,11 +73,11 @@ for(const action of ['setPage','setTotal','disable','destroy','remount','same','
           pages:[...root.querySelectorAll('.palm-ui-pagination__page')].map(n=>Number(n.textContent)),
           status:root.querySelector('[role=status]')?.textContent??null,
           arrows:[...root.querySelectorAll('[data-direction]')].map(n=>[Number(n.dataset.page),n.disabled]),
-          layouts:root.querySelectorAll('.palm-ui-pagination__layout').length,calls,events,
+          layouts:root.querySelectorAll('.palm-ui-pagination__layout').length,removed:!old.isConnected,calls,events,
           focus:document.activeElement===outside?'outer':focus===local?'local':
             focus===root?'root':focus?.getAttribute('aria-current')==='page'?'page':'other'
         }
-      }finally{replacement?.destroy();binding.destroy();shell.remove();outside.remove()}
+      }finally{disarm();replacement?.destroy();binding.destroy();shell.remove();outside.remove()}
     },{mode,action})
     const current={setPage:12,'nested-click-replaced':12,remount:3,'nested-click':3,'nested-key':20}[action]??2
     const total={setTotal:3,remount:8}[action]??20
@@ -86,7 +87,7 @@ for(const action of ['setPage','setTotal','disable','destroy','remount','same','
       page:current,total,current:retired?[]:[current],
       pages:retired?[]:windows[current+':'+total],status:retired?null:status,
       arrows:retired?[]:[[current-1,action==='disable'||current===1],[current+1,action==='disable'||current===total]],
-      layouts:retired?0:1,calls:1,
+      layouts:retired?0:1,removed:true,calls:1,
       events:['nested-click','nested-key'].includes(action)?[{value:current,current,status}]:[]
     })
     if(!['destroy','remount'].includes(action)){

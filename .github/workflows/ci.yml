@@ -60,6 +60,8 @@ jobs:
         run: |
           npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs
           npx playwright test --browser=webkit tests/browser/tree-checked-reentrancy.spec.mjs tests/browser/tree-load-scheduling.spec.mjs --grep 'virtual=false'
+      - name: Verify Pagination DOM reentrancy and focus in WebKit
+        run: npx playwright test --browser=webkit tests/browser/pagination-dom-reentrancy.spec.mjs tests/browser/pagination-focus-preservation.spec.mjs
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
       - name: Upload browser coverage
