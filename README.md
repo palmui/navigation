@@ -53,7 +53,7 @@ TreeView accepts optional `searchInput` and `statusElement` outside the tree. Th
 
 Responsive NavMenu switches at a strict fractional border-box breakpoint (width < breakpoint), matching Vue; a zero-width hidden host is not measured. Moving back to desktop preserves the content's original sibling position. Modified clicks on native links remain browser navigation gestures and do not change the selected value or close the current menu. Inline close restores toggle focus only if the close is still current.
 
-Tabs with a `.palm-ui-tabs-scroll` wrapper reveal the active tab when the selected value or viewport size changes, independently of whether an indicator is present. `revealHorizontalTarget` uses physical geometry and a relative horizontal scroll delta for both LTR and RTL, without scrolling ancestors or animating against the user's active layout. Native and framework adapters can share this utility through `@palmui/navigation` or `@palmui/navigation/indicator`.
+If an application synchronously changes selection during a Tabs DOM reaction, the most recent refresh owns tab and panel presentation and focus; superseded selection activations do not emit onChange. Tabs with a `.palm-ui-tabs-scroll` wrapper reveal the active tab when the selected value or viewport size changes, independently of whether an indicator is present. `revealHorizontalTarget` uses physical geometry and a relative horizontal scroll delta for both LTR and RTL, without scrolling ancestors or animating against the user's active layout. Native and framework adapters can share this utility through `@palmui/navigation` or `@palmui/navigation/indicator`.
 
 ## Component guides
 

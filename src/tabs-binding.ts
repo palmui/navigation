@@ -20,9 +20,10 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
   for(const item of items)for(let parent=item.panel.parentElement;parent&&parent!==root;parent=parent.parentElement)if(elements.has(parent))throw new TypeError('Tab panels must not contain other tab panels')
   let value=options.value===undefined?(items.find(x=>x.tab.getAttribute('aria-selected')==='true')??items.find(x=>!x.tab.matches(':disabled')))?.value??null:options.value
   if(value!==null&&!values.has(value))throw new RangeError('Unknown tab')
-  let destroyed=false,revision=0
+  let destroyed=false,revision=0,presentationRevision=0
+  let panelFocus:Element|null=null
   let animating:HTMLElement|undefined
-  const motion=createContentMotion(root,{onAnimating(active){if(active){animating=items.find(item=>item.value===value)?.panel;animating?.setAttribute('data-animating','')}else{animating?.removeAttribute('data-animating');animating=undefined}}})
+  const motion=createContentMotion(root,{onAnimating(active){if(active){animating=items.find(item=>item.value===value)?.panel;animating?.setAttribute('data-animating','')}else{const previous=animating;animating=undefined;previous?.removeAttribute('data-animating')}}})
   const indicator=tablist.querySelector<HTMLElement>('.palm-ui-tabs__indicator')
   const viewport=tablist.parentElement?.classList.contains('palm-ui-tabs-scroll')?tablist.parentElement:tablist
   const view=root.ownerDocument.defaultView
@@ -44,23 +45,55 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
   function schedule(){if(!destroyed&&view&&frame===undefined)frame=view.requestAnimationFrame(measure)}
   function refresh(){
     if(destroyed)return
-    tablist.setAttribute('role','tablist')
-    const stop=tabStop(records(),value??'')
-    const focused=activeElementInTree(root)
-    const hiding=items.find(x=>x.value!==value&&x.panel.contains(focused))
-    for(const [index,{tab,panel,value:key}] of items.entries()){
-      const selected=key===value
-      tab.type='button';tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel.id);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=index===stop?0:-1
-      panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);panel.hidden=!selected;panel.inert=!selected;if(!panel.hasAttribute('tabindex'))panel.tabIndex=0
+    // Native attribute writes can synchronously re-enter refresh/setValue or
+    // destroy the binding. A newer presentation owns the entire remaining pass.
+    const ticket=++presentationRevision,selection=value
+    const current=()=>!destroyed&&ticket===presentationRevision
+    const attribute=(element:HTMLElement,name:string,next:string)=>{
+      if(element.getAttribute(name)!==next)element.setAttribute(name,next)
+      return current()
     }
-    const index=items.findIndex(item=>item.value===value),selected=items[index]
-    motion.update(selected?.content??selected?.panel.querySelector<HTMLElement>('.palm-ui-tabs__content')??selected?.panel??null,value,index,options.animateContent??true)
-    schedule()
-    if(hiding&&!destroyed&&canRestoreFocus(root,focused??undefined)){
-      const target=items[stop]?.tab
-      if(target)target.focus({preventScroll:true})
-      else{if(!tablist.hasAttribute('tabindex'))tablist.tabIndex=-1;tablist.focus({preventScroll:true})}
-    }
+    const inherited=panelFocus
+    const focused=inherited&&canRestoreFocus(root,inherited)?inherited:activeElementInTree(root)
+    const focusedPanel=items.find(x=>x.panel.contains(focused))
+    // Preserve the original panel focus across a transient hide/reselect,
+    // but never override a new application focus owner.
+    panelFocus=focusedPanel?focused:null
+    try{
+      if(!attribute(tablist,'role','tablist'))return
+      const stop=tabStop(records(),selection??'')
+      for(const [index,{tab,panel,value:key}] of items.entries()){
+        const selected=key===selection
+        if(!attribute(tab,'type','button')||
+          !attribute(tab,'role','tab')||
+          !attribute(tab,'aria-controls',panel.id)||
+          !attribute(tab,'aria-selected',String(selected))||
+          !attribute(tab,'tabindex',index===stop?'0':'-1')||
+          !attribute(panel,'role','tabpanel')||
+          !attribute(panel,'aria-labelledby',tab.id))return
+        if(panel.hidden!==!selected)panel.hidden=!selected
+        if(!current())return
+        if(panel.inert!==!selected)panel.inert=!selected
+        if(!current())return
+        if(!panel.hasAttribute('tabindex')&&!attribute(panel,'tabindex','0'))return
+      }
+      const index=items.findIndex(item=>item.value===selection),selected=items[index]
+      motion.update(selected?.content??selected?.panel.querySelector<HTMLElement>('.palm-ui-tabs__content')??selected?.panel??null,selection,index,options.animateContent??true)
+      if(!current())return
+      schedule()
+      if(focusedPanel&&canRestoreFocus(root,focused??undefined)){
+        if(focusedPanel.value!==selection){
+          const target=items[stop]?.tab
+          if(target)target.focus({preventScroll:true})
+          else{
+            if(!tablist.hasAttribute('tabindex')&&!attribute(tablist,'tabindex','-1'))return
+            if(current()&&canRestoreFocus(root,focused??undefined))tablist.focus({preventScroll:true})
+          }
+        }else if(inherited===focused&&activeElementInTree(root)!==focused&&focusedPanel.panel.contains(focused)){
+          (focused as HTMLElement|null)?.focus?.({preventScroll:true})
+        }
+      }
+    }finally{panelFocus=inherited}
   }
   function setValue(next:string|null){if(destroyed||value===next)return;if(next!==null&&!values.has(next))throw new RangeError('Unknown tab');value=next;const ticket=++revision;refresh();return ticket}
   function activate(item:TabElements){if(destroyed||item.tab.matches(':disabled')||item.value===value)return;const ticket=setValue(item.value);if(!destroyed&&ticket===revision)options.onChange?.(item.value)}
