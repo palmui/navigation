@@ -60,7 +60,12 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   let checkIndex=mode==='check'?createTreeCheckIndex(nodes,children):undefined
   let checkStates:ReadonlyMap<string,TreeCheckState>|undefined
   const keys=(list:readonly string[])=>new Set(list.filter(key=>loader.has(key)))
-  let expanded=keys(options.expanded??[]),selected=keys(options.selected??[]),checked=keys(options.checked??[])
+  const selectionKeys=(list:readonly string[])=>{
+    if(mode!=='single')return keys(list)
+    const key=list.find(key=>loader.has(key))
+    return new Set(key===undefined?[]:[key])
+  }
+  let expanded=keys(options.expanded??[]),selected=selectionKeys(options.selected??[]),checked=keys(options.checked??[])
   let query=search?.value.trim().toLocaleLowerCase()??'',focused:string|undefined,destroyed=false,revision=0,checkedRevision=0,rows:TreeRow[]=[]
   let windowPatching=false,renderPending=false
   let fallbackAttributes:{tabindex:string|null;marker:string|null}|undefined
@@ -412,5 +417,5 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     search?.addEventListener('input',searchChanged);search?.addEventListener('keydown',searchKey)
     render()
   }catch(error){destroy();throw error}
-  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=keys(value);revision++;renderSelection()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;checkedRevision++;renderSelection()}},setQuery,retry,destroy}
+  return {get expanded(){return [...expanded]},get selected(){return [...selected]},get checked(){return [...checked]},get visibleCount(){return rows.length},setExpanded(value){if(!destroyed){expanded=keys(value);revision++;render()}},setSelected(value){if(!destroyed){selected=selectionKeys(value);revision++;renderSelection()}},setChecked(value){if(!destroyed){checked=keys(value);revision++;checkedRevision++;renderSelection()}},setQuery,retry,destroy}
 }
