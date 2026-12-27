@@ -271,3 +271,61 @@ for(const mode of ['document','open','closed']){
     }finally{await page.evaluate(()=>window.tabsSelectionAudit?.destroy())}
   })
 }
+
+for(const mode of ['document','open','closed']){
+  test(`native tabs resolve both panel associations before and after keyboard selection in ${mode}`,async({page})=>{
+    const errors=[]
+    page.on('pageerror',error=>errors.push(error.message))
+    await page.evaluate(async mode=>{
+      const {mountTabs}=await import('/dist/tabs-binding.js')
+      const outer=document.createElement('section')
+      document.body.append(outer)
+      let scope=outer
+      if(mode!=='document'){
+        const shadow=outer.attachShadow({mode}),inner=document.createElement('section')
+        shadow.append(inner);scope=inner.attachShadow({mode})
+      }
+      const root=document.createElement('div'),tablist=document.createElement('div')
+      root.append(tablist);scope.append(root)
+      const entries=['a','b'].map(value=>{
+        const tab=document.createElement('button'),panel=document.createElement('div')
+        tab.id='association-tab-'+value;tab.textContent='Tab '+value
+        panel.id='association-panel-'+value;panel.textContent='Panel '+value
+        tablist.append(tab);root.append(panel);return {value,tab,panel}
+      })
+      const changes=[]
+      const tabs=mountTabs(root,tablist,entries,{value:'a',onChange:value=>changes.push(value)})
+      const ownRoot=root.getRootNode()
+      entries[0].tab.focus()
+      window.tabsAssociationAudit={
+        read:()=>({
+          selection:tabs.value,changes:[...changes],
+          focus:entries.find(entry=>entry.tab===ownRoot.activeElement)?.value,
+          associations:entries.map(({value,tab,panel})=>({
+            value,
+            tabControlsPanel:ownRoot.getElementById(tab.getAttribute('aria-controls')??'')===panel,
+            panelLabelledByTab:ownRoot.getElementById(panel.getAttribute('aria-labelledby')??'')===tab,
+            selected:tab.getAttribute('aria-selected'),
+            tabIndex:tab.tabIndex,hidden:panel.hidden,inert:panel.inert,
+          })),
+        }),
+        destroy:()=>{tabs.destroy();outer.remove();delete window.tabsAssociationAudit},
+      }
+    },mode)
+    const state=selected=>['a','b'].map(value=>({
+      value,tabControlsPanel:true,panelLabelledByTab:true,
+      selected:String(value===selected),tabIndex:value===selected?0:-1,
+      hidden:value!==selected,inert:value!==selected,
+    }))
+    try{
+      expect(await page.evaluate(()=>window.tabsAssociationAudit.read())).toEqual({
+        selection:'a',changes:[],focus:'a',associations:state('a'),
+      })
+      await page.keyboard.press('ArrowRight')
+      expect(await page.evaluate(()=>window.tabsAssociationAudit.read())).toEqual({
+        selection:'b',changes:['b'],focus:'b',associations:state('b'),
+      })
+      expect(errors).toEqual([])
+    }finally{await page.evaluate(()=>window.tabsAssociationAudit?.destroy())}
+  })
+}

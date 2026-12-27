@@ -56,6 +56,8 @@ jobs:
       - run: npm run test:browser
       - name: Verify responsive drawer focus and tabs motion in WebKit
         run: npx playwright test --browser=webkit tests/browser/binding.spec.mjs tests/browser/responsive-menu-drawer-focus.spec.mjs --grep 'responsive drawer|native tabs animate actual content'
+      - name: Verify Tabs panel associations in WebKit
+        run: npx playwright test --browser=webkit tests/browser/tabs-focus-preservation.spec.mjs --grep 'resolve both panel associations'
       - name: Verify TreeView focus, load reentrancy and resize delivery in WebKit
         run: |
           npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs
