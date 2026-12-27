@@ -76,6 +76,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   const overscan=Math.max(0,Math.min(100,Math.floor(Number.isFinite(virtual?.overscan)?virtual!.overscan!:4)))
   const heights=new Map<string,number>(),measuredPresentations=new Map<string,readonly unknown[]>()
   let indices=new Map<string,number>(),available:TreeRow[]=[],enabledIndices=new Map<string,number>(),firstChildren=new Map<string,TreeRow>(),offsets=[0],frame:number|undefined,observer:ResizeObserver|undefined
+  const pendingMeasurements=new Map<Element,ResizeObserverEntry>()
   let viewportWidth:number|undefined
   const view=doc.defaultView
   const originalMaxHeight=root.style.maxBlockSize,originalVirtual=root.hasAttribute('data-virtual')
@@ -269,9 +270,26 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   }
   function scheduleWindow(){
     if(!view||destroyed||frame!==undefined)return
-    frame=view.requestAnimationFrame(()=>{frame=undefined;renderWindow()})
+    frame=view.requestAnimationFrame(()=>{
+      frame=undefined
+      if(destroyed)return
+      if(pendingMeasurements.size){
+        const entries=[...pendingMeasurements.values()]
+        pendingMeasurements.clear()
+        applyMeasurements(entries)
+      }
+      renderWindow()
+    })
   }
-  function measure(entries:ResizeObserverEntry[]){
+  function queueMeasurements(entries:ResizeObserverEntry[]){
+    if(destroyed)return
+    // Layout writes and observed-row replacement must not take place during
+    // ResizeObserver delivery. Coalesce the latest entries with the next
+    // window update, then check wrapper identity against the current tree.
+    for(const entry of entries)pendingMeasurements.set(entry.target,entry)
+    scheduleWindow()
+  }
+  function applyMeasurements(entries:ResizeObserverEntry[]){
     if(destroyed||!virtual)return
     const top=root.scrollTop,start=treeIndexAt(offsets,top),anchor=rows[start]?.node.id,delta=top-(offsets[start]??0)
     const width=entries.find(entry=>entry.target===root)?.contentRect.width??viewportWidth
@@ -303,7 +321,6 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
         root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
       }
     }
-    renderWindow()
   }
   function scheduleLoads(){
     if(destroyed||loadScheduled||!options.loadChildren)return
@@ -393,7 +410,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function restoreAttribute(element:Element,name:string,value:string|null|undefined){if(value===null||value===undefined)element.removeAttribute(name);else element.setAttribute(name,value)}
   function destroy(){
     if(destroyed)return
-    destroyed=true;loader.destroy();observer?.disconnect()
+    destroyed=true;loader.destroy();observer?.disconnect();pendingMeasurements.clear()
     if(frame!==undefined)view?.cancelAnimationFrame(frame)
     root.removeEventListener('scroll',scheduleWindow);view?.removeEventListener('resize',scheduleWindow)
     if(virtual){root.toggleAttribute('data-virtual',originalVirtual);root.style.maxBlockSize=originalMaxHeight}
@@ -409,7 +426,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   mountedTrees.add(root);if(search)mountedSearch.add(search);if(status)mountedStatus.add(status)
   try{
     if(virtual){
-      if(view?.ResizeObserver){observer=new view.ResizeObserver(measure);observer.observe(root)}
+      if(view?.ResizeObserver){observer=new view.ResizeObserver(queueMeasurements);observer.observe(root)}
       root.addEventListener('scroll',scheduleWindow,{passive:true})
       if(!observer)view?.addEventListener('resize',scheduleWindow)
     }

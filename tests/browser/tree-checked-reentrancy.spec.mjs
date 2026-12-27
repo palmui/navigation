@@ -11,6 +11,10 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
   test('tree loaded cascade respects '+action+' during DOM replacement in '+mode+' virtual='+virtual,async({page})=>{
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
+    await page.evaluate(()=>{
+      window.treeWindowErrors=[]
+      window.addEventListener('error',event=>window.treeWindowErrors.push(event.message))
+    })
     const result=await page.evaluate(async({mode,virtual,action})=>{
       const {mountTreeView}=await import('/dist/index.js')
       const {onTreeRowRetirement}=await import('/tests/browser/tree-row-retirement.mjs')
@@ -108,5 +112,6 @@ for(const action of ['ordinary','collapse','query','uncheck','destroy','remount'
       if(action==='focus')expect(result.revealed.focus).toBe('outside')
     }
     expect(errors).toEqual([])
+    expect(await page.evaluate(()=>window.treeWindowErrors)).toEqual([])
   })
 }

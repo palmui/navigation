@@ -12,6 +12,10 @@ for(const action of ['ordinary','collapse-b','collapse-all','query','switch','se
   test('tree schedules current expanded branches after '+origin+' '+action+' in '+mode+' virtual='+virtual,async({page})=>{
     const errors=[]
     page.on('pageerror',error=>errors.push(error.message))
+    await page.evaluate(()=>{
+      window.treeWindowErrors=[]
+      window.addEventListener('error',event=>window.treeWindowErrors.push(event.message))
+    })
     const result=await page.evaluate(async({mode,virtual,origin,action})=>{
       const {mountTreeView}=await import('/dist/index.js')
       const {onTreeRowRetirement}=await import('/tests/browser/tree-row-retirement.mjs')
@@ -100,5 +104,6 @@ for(const action of ['ordinary','collapse-b','collapse-all','query','switch','se
       })
     }
     expect(errors).toEqual([])
+    expect(await page.evaluate(()=>window.treeWindowErrors)).toEqual([])
   })
 }
