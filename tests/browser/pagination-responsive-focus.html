@@ -1,0 +1,19 @@
+<!doctype html><html lang="en" data-palm-theme="midnight">
+<meta charset="utf-8"><title>Responsive Pagination focus continuity</title>
+<body class="palm-ui"><script type="module">
+import '@palmui/tokens/palm.css'
+import '@palmui/styles/index.css'
+import '../../styles/pagination.css'
+import styles from '@palmui/styles/index.css?raw'
+import pagination from '../../styles/pagination.css?raw'
+import {mountPagination} from '../../dist/pagination-binding.js'
+import {mountPaginationResizeAudit} from './pagination-responsive-focus-fixture.mjs'
+window.mountPaginationResponsiveAudit=options=>mountPaginationResizeAudit(options,(host,scenario,changes)=>{
+  const root=document.createElement('nav');root.id='pagination';root.dir=scenario.dir;host.append(root)
+  const binding=mountPagination(root,{page:scenario.page??6,total:12,
+    showPrevious:scenario.arrows&&scenario.singleArrow!=='next',showNext:scenario.arrows&&scenario.singleArrow!=='previous',
+    animated:false,hrefForPage:scenario.links?value=>'#page-'+value:undefined,onChange:value=>changes.push(value)})
+  return {root,page:()=>binding.page,destroy:()=>binding.destroy()}
+},styles+'\n'+pagination)
+document.body.dataset.ready='true'
+</script></body></html>

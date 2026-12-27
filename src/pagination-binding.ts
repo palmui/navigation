@@ -2,6 +2,7 @@ import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { clampPage, pageCount, paginationItems, pageKey, type PageItem } from './pagination.js'
 import { createPaginationDigits } from './pagination-digits.js'
 import { createNavigationGlyph } from './glyphs.js'
+import { observePaginationResponsiveFocus } from './pagination-responsive-focus.js'
 export interface PaginationOptions {
   readonly total:number;readonly page?:number;readonly disabled?:boolean
   readonly variant?:'numbered'|'compact';readonly showPrevious?:boolean;readonly showNext?:boolean;readonly animated?:boolean
@@ -33,6 +34,7 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
   const motion=createPaginationDigits(digits)
   const items=new Map<PageItem,HTMLElement>()
   let previous:HTMLElement|undefined,next:HTMLElement|undefined
+  let stopResponsiveFocus:(()=>void)|undefined
   function control(old:HTMLElement|undefined,target:number,cls:string,label:string,text:string,unavailable:boolean,href:string|undefined,direction?:'previous'|'next'){
     const tag=options.hrefForPage&&!unavailable?'a':'button'
     let element=old
@@ -186,13 +188,14 @@ export function mountPagination(root:HTMLElement,options:PaginationOptions):Pagi
     event.preventDefault();change(target)
     if(!destroyed&&!patching&&canRestoreFocus(root,focused??undefined))focusCurrent()
   }
-  function destroy(){if(destroyed)return;destroyed=true;motion.destroy();mounted.delete(root);layout.removeEventListener('click',click);root.removeEventListener('keydown',key);layout.remove();items.clear()}
+  function destroy(){if(destroyed)return;destroyed=true;stopResponsiveFocus?.();motion.destroy();mounted.delete(root);layout.removeEventListener('click',click);root.removeEventListener('keydown',key);layout.remove();items.clear()}
   mounted.add(root)
   try{
     root.classList.add('palm-ui-pagination');root.setAttribute('aria-label',labels?.navigation??'Pagination')
     if(root.tagName!=='NAV')root.setAttribute('role','navigation')
     root.dataset.variant=variant;root.dataset.arrows=String(arrows);root.dataset.animated=String(animated);root.tabIndex=-1
     root.append(layout);layout.addEventListener('click',click);root.addEventListener('keydown',key);render()
+    if(!destroyed)stopResponsiveFocus=observePaginationResponsiveFocus(root,focusCurrent)
   }catch(error){destroy();throw error}
   return {get page(){return page},get total(){return total},setPage,setTotal(value){if(!destroyed){const count=pageCount(value);if(count!==total){total=count;page=clampPage(page,total);revision++;render()}}},setDisabled(value){if(!destroyed&&disabled!==value){disabled=value;revision++;render()}},destroy}
 }
