@@ -292,6 +292,15 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
   function applyMeasurements(entries:ResizeObserverEntry[]){
     if(destroyed||!virtual)return
     const top=root.scrollTop,start=treeIndexAt(offsets,top),anchor=rows[start]?.node.id,delta=top-(offsets[start]??0)
+    // Offsets still describe the pre-measurement viewport. Preserve a row
+    // that owns actual focus and was revealed, not merely the tab stop:
+    // a user who has deliberately scrolled away must keep their scroll.
+    const focusKey=focused,focusIndex=focusKey===undefined?undefined:indices.get(focusKey)
+    const viewportHeight=root.clientHeight
+    const focusWasVisible=focusKey!==undefined&&elements.get(focusKey)===activeElementInTree(root)&&focusIndex!==undefined&&viewportHeight>0&&
+      (offsets[focusIndex+1]!-offsets[focusIndex]!>viewportHeight
+        ?Math.abs(offsets[focusIndex]!-top)<1
+        :offsets[focusIndex]!>=top-1&&offsets[focusIndex+1]!<=top+viewportHeight+1)
     const width=entries.find(entry=>entry.target===root)?.contentRect.width??viewportWidth
     let changed=false
     if(width!==viewportWidth){
@@ -320,6 +329,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
         // Leave at least one CSS pixel visible when the old offset no longer fits.
         root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
       }
+      if(focusWasVisible&&focusKey!==undefined&&focused===focusKey&&elements.get(focusKey)===activeElementInTree(root))revealRow(focusKey)
     }
   }
   function scheduleLoads(){
@@ -342,6 +352,13 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     const node=loader.get(key)
     if(node&&loader.state(node)==='error'){focus(key);void loader.load(node)}
   }
+  function revealRow(key:string){
+    const index=indices.get(key)
+    if(!virtual||index===undefined)return
+    const top=offsets[index]!,bottom=offsets[index+1]!,height=root.clientHeight||virtual.height
+    if(top<root.scrollTop||bottom-top>height)root.scrollTop=top
+    else if(bottom>root.scrollTop+height)root.scrollTop=bottom-height
+  }
   function focus(key?:string,reveal=true){
     if(key===undefined)return
     const row=rows[indices.get(key)??-1]
@@ -350,12 +367,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     let moveFocus=true
     if(virtual){
       const previous=activeElementInTree(root),owned=window.contains(previous)
-      const index=indices.get(key)!
-      if(reveal){
-        const top=offsets[index]!,bottom=offsets[index+1]!,height=root.clientHeight||virtual.height
-        if(top<root.scrollTop||bottom-top>height)root.scrollTop=top
-        else if(bottom>root.scrollTop+height)root.scrollTop=bottom-height
-      }
+      if(reveal)revealRow(key)
       renderWindow()
       if(destroyed)return
       moveFocus=!owned||canRestoreFocus(root,previous??undefined)
