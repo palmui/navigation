@@ -66,6 +66,8 @@ jobs:
           npx playwright test --browser=webkit tests/browser/tree-checked-reentrancy.spec.mjs tests/browser/tree-load-scheduling.spec.mjs tests/browser/tree-resize-observer.spec.mjs
       - name: Verify Pagination DOM reentrancy and focus in WebKit
         run: npx playwright test --browser=webkit tests/browser/pagination-dom-reentrancy.spec.mjs tests/browser/pagination-focus-preservation.spec.mjs
+      - name: Verify Pagination destination label layout in WebKit
+        run: npx playwright test --browser=webkit tests/browser/pagination-label-layout.spec.mjs
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
       - name: Upload browser coverage

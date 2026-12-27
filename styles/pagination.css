@@ -26,7 +26,10 @@
   --palm-ui-pagination-gap: var(--palm-space-1);
   grid-area: 1 / 2;
   position: relative;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--palm-ui-pagination-size), 1fr);
+  grid-template-rows: auto;
   gap: var(--palm-ui-pagination-gap);
   min-inline-size: 0;
   margin: 0;
@@ -34,23 +37,26 @@
   list-style: none;
 }
 .palm-ui-pagination__pages:dir(rtl) { --palm-ui-pagination-direction: -1; }
-.palm-ui-pagination__item { flex: 0 0 var(--palm-ui-pagination-size); min-inline-size: 0; }
+.palm-ui-pagination__item { display: flex; min-inline-size: 0; }
 .palm-ui-pagination__page.palm-ui-button {
   inline-size: 100%;
-  padding-inline: 0;
+  min-inline-size: 0;
+  padding-inline: var(--palm-space-1);
+  white-space: normal;
   font-variant-numeric: tabular-nums;
 }
-.palm-ui-pagination__page > span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+.palm-ui-pagination__page > span { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; direction: ltr; text-align: center; }
 .palm-ui-pagination__indicator {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
+  /* An absolute grid child uses its first cell as the containing block.
+     Equal intrinsic columns keep the marker sized to each actual button. */
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
   box-sizing: border-box;
-  inline-size: var(--palm-ui-pagination-size);
   border: var(--palm-control-border-width) solid var(--palm-button-outline-border);
   border-radius: var(--palm-radius-control);
   background: var(--palm-button-secondary-background);
-  transform: translateX(calc(var(--palm-ui-pagination-direction) * var(--palm-ui-pagination-index) * (var(--palm-ui-pagination-size) + var(--palm-ui-pagination-gap))));
+  transform: translateX(calc(var(--palm-ui-pagination-direction) * var(--palm-ui-pagination-index) * (100% + var(--palm-ui-pagination-gap))));
   pointer-events: none;
 }
 .palm-ui-pagination[data-animated='true'] .palm-ui-pagination__indicator {
@@ -62,6 +68,7 @@
 }
 .palm-ui-pagination__gap {
   display: grid;
+  flex: 1;
   min-block-size: var(--palm-ui-pagination-size);
   place-items: center;
   color: var(--palm-color-text-muted);
@@ -78,8 +85,10 @@
   font-size: var(--palm-font-size-sm);
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
-.palm-ui-pagination__digits { display: inline-flex; direction: ltr; color: var(--palm-color-text-primary); }
+.palm-ui-pagination__digits { display: inline-flex; flex-wrap: wrap; justify-content: center; max-inline-size: 100%; direction: ltr; color: var(--palm-color-text-primary); }
 .palm-ui-pagination__digit {
   display: inline-grid;
   inline-size: 1ch;
@@ -111,7 +120,8 @@
 @container palm-ui-pagination (max-width: 28rem) {
   .palm-ui-pagination[data-arrows='true'] .palm-ui-pagination__pages { display: none; }
   .palm-ui-pagination[data-arrows='true'] .palm-ui-pagination__counter { grid-area: 1 / 2; }
-  .palm-ui-pagination[data-arrows='false'] .palm-ui-pagination__pages { flex-wrap: wrap; justify-content: center; }
+  .palm-ui-pagination[data-arrows='false'] .palm-ui-pagination__pages { display: flex; flex-wrap: wrap; justify-content: center; }
+  .palm-ui-pagination[data-arrows='false'] .palm-ui-pagination__item { flex: 0 1 auto; min-inline-size: min(var(--palm-ui-pagination-size), 100%); max-inline-size: 100%; }
   .palm-ui-pagination[data-arrows='false'] .palm-ui-pagination__indicator { display: none; }
   .palm-ui-pagination[data-arrows='false'] .palm-ui-pagination__page[aria-current='page'] {
     background: var(--palm-button-secondary-background);
