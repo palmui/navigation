@@ -65,7 +65,7 @@ jobs:
           npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs
           npx playwright test --browser=webkit tests/browser/tree-checked-reentrancy.spec.mjs tests/browser/tree-load-scheduling.spec.mjs tests/browser/tree-resize-observer.spec.mjs
       - name: Verify TreeView nested label layout and focus remeasurement in WebKit
-        run: npx playwright test --browser=webkit --workers=1 tests/browser/tree-label-layout.spec.mjs tests/browser/tree-focus-remeasurement.spec.mjs
+        run: npx playwright test --browser=webkit --workers=1 tests/browser/tree-label-layout.spec.mjs tests/browser/tree-focus-remeasurement.spec.mjs tests/browser/tree-lazy-topology.spec.mjs
       - name: Verify Pagination DOM reentrancy and focus in WebKit
         run: npx playwright test --browser=webkit tests/browser/pagination-dom-reentrancy.spec.mjs tests/browser/pagination-focus-preservation.spec.mjs
       - name: Verify Pagination destination label layout in WebKit

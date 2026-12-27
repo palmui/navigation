@@ -14,6 +14,31 @@ export function treeIndexAt(offsets:readonly number[],offset:number):number{
   while(low<high){const middle=Math.ceil((low+high)/2);if(offsets[middle]!<=offset)low=middle;else high=middle-1}
   return low
 }
+/** A fitting row is fully visible; a taller row must be aligned with the viewport start. */
+export function treeRowInViewport(top:number,bottom:number,viewportTop:number,viewportHeight:number):boolean{
+  if(!(viewportHeight>0&&bottom>top))return false
+  return bottom-top>viewportHeight?Math.abs(top-viewportTop)<1:top>=viewportTop-1&&bottom<=viewportTop+viewportHeight+1
+}
+/** Check the vertical viewport and enclosing clipping/scroll containers before a static tree update. */
+export function treeElementInViewport(element:Element):boolean{
+  const view=element.ownerDocument.defaultView
+  if(!view||!element.isConnected)return false
+  const rect=element.getBoundingClientRect(),visual=view.visualViewport
+  let top=visual?.offsetTop??0,bottom=top+(visual?.height??view.innerHeight)
+  let current:Element|null=element
+  while(current){
+    const root=current.getRootNode()
+    const parent:Element|null=current.assignedSlot??current.parentElement??('host' in root?(root as ShadowRoot).host:null)
+    if(!parent)break
+    if(parent!==element.ownerDocument.body&&parent!==element.ownerDocument.documentElement&&/^(auto|scroll|hidden|clip|overlay)$/.test(view.getComputedStyle(parent).overflowY)){
+      const bounds=parent.getBoundingClientRect()
+      top=Math.max(top,bounds.top+parent.clientTop)
+      bottom=Math.min(bottom,bounds.top+parent.clientTop+parent.clientHeight)
+    }
+    current=parent
+  }
+  return treeRowInViewport(rect.top,rect.bottom,top,bottom-top)
+}
 export function treeWindowIndices(offsets:readonly number[],scrollTop:number,viewportHeight:number,overscan=4,pinned:readonly number[]=[]):number[]{
   const count=offsets.length-1
   if(count<=0)return []

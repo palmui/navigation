@@ -1,7 +1,7 @@
 import { activeElementInTree, canRestoreFocus } from '@palmui/core'
 import { filterTree, createTreeCheckIndex, visibleTreeRows, type TreeCheckState, type TreeNode, type TreeRow } from './tree.js'
 import { createTreeLoader, type TreeLoadChildren } from './tree-loader.js'
-import { treeOffsets, treeIndexAt, treeWindowIndices } from './tree-window.js'
+import { treeOffsets, treeIndexAt, treeWindowIndices, treeRowInViewport, treeElementInViewport } from './tree-window.js'
 import { createNavigationGlyph } from './glyphs.js'
 export type TreeSelectionMode='none'|'single'|'multiple'|'check'
 export interface TreeViewOptions{
@@ -113,7 +113,11 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     const active=activeElementInTree(root)
     const hadFocus=window.contains(active)||active===root&&fallbackAttributes!==undefined,retryFocus=(active as HTMLElement|null)?.dataset.treeRetry,parents=new Map(rows.map(row=>[row.node.id,row.parent]))
     const previousRows=rows
-    rows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
+    const nextRows=visibleTreeRows(nodes,children,expanded,query?filterTree(nodes,query,children):null)
+    const topologyChanged=nextRows.length!==previousRows.length||nextRows.some((row,i)=>row.node.id!==previousRows[i]?.node.id)
+    // Capture visibility before replacing either the old geometry or the row DOM.
+    const visibleFocus=topologyChanged?visibleFocusedKey(active):undefined
+    rows=nextRows
     // Build navigation indices only when the visible topology changes.
     indices=new Map(rows.map((row,index)=>[row.node.id,index]))
     available=rows.filter(row=>!row.node.disabled)
@@ -123,7 +127,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     while(focused!==undefined&&!enabledIndices.has(focused)){focused=parents.get(focused)??undefined}
     focused??=available.find(row=>selected.has(row.node.id)||checked.has(row.node.id))?.node.id??available[0]?.node.id
     if(virtual){
-      const top=root.scrollTop,index=treeIndexAt(offsets,top),delta=top-(offsets[index]??0)
+      const top=root.scrollTop,index=treeIndexAt(offsets,top),anchor=previousRows[index]?.node.id,delta=top-(offsets[index]??0)
       let invalidated=false
       for(const id of heights.keys()){
         const row=rows[indices.get(id)??-1],previous=measuredPresentations.get(id)
@@ -134,10 +138,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
         }
       }
       updateOffsets()
-      if(invalidated&&rows[index]&&previousRows.length===rows.length&&rows.every((row,i)=>row.node.id===previousRows[i]?.node.id)){
-        const height=offsets[index+1]!-offsets[index]!
-        root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
-      }
+      if((invalidated||topologyChanged)&&anchor!==undefined)restoreAnchor(anchor,delta)
     }
     renderWindow(true)
     if(destroyed)return
@@ -148,7 +149,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(hadFocus&&!destroyed&&canRestoreFocus(root,active??undefined)){
       const retry=retryFocus===undefined?undefined:[...window.querySelectorAll<HTMLButtonElement>('[data-tree-retry]')].find(el=>el.dataset.treeRetry===retryFocus)
       if(retry)retry.focus({preventScroll:true})
-      else if(focused!==undefined)focus(focused,false)
+      else if(focused!==undefined)focus(focused,focused===visibleFocus)
       else if(active!==root||!fallbackAttributes){
         // Native focus() may fail (disabled, hidden, inert, detached search).
         // If a focus handler selected another owner, do not steal it back.
@@ -295,12 +296,7 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     // Offsets still describe the pre-measurement viewport. Preserve a row
     // that owns actual focus and was revealed, not merely the tab stop:
     // a user who has deliberately scrolled away must keep their scroll.
-    const focusKey=focused,focusIndex=focusKey===undefined?undefined:indices.get(focusKey)
-    const viewportHeight=root.clientHeight
-    const focusWasVisible=focusKey!==undefined&&elements.get(focusKey)===activeElementInTree(root)&&focusIndex!==undefined&&viewportHeight>0&&
-      (offsets[focusIndex+1]!-offsets[focusIndex]!>viewportHeight
-        ?Math.abs(offsets[focusIndex]!-top)<1
-        :offsets[focusIndex]!>=top-1&&offsets[focusIndex+1]!<=top+viewportHeight+1)
+    const focusKey=visibleFocusedKey(activeElementInTree(root))
     const width=entries.find(entry=>entry.target===root)?.contentRect.width??viewportWidth
     let changed=false
     if(width!==viewportWidth){
@@ -322,14 +318,8 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     }
     if(changed){
       updateOffsets()
-      const index=anchor===undefined?undefined:indices.get(anchor)
-      if(index!==undefined){
-        const height=offsets[index+1]!-offsets[index]!
-        // Preserve the old row and the within-row offset where possible.
-        // Leave at least one CSS pixel visible when the old offset no longer fits.
-        root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
-      }
-      if(focusWasVisible&&focusKey!==undefined&&focused===focusKey&&elements.get(focusKey)===activeElementInTree(root))revealRow(focusKey)
+      if(anchor!==undefined)restoreAnchor(anchor,delta)
+      if(focusKey!==undefined&&focused===focusKey&&elements.get(focusKey)===activeElementInTree(root))revealRow(focusKey)
     }
   }
   function scheduleLoads(){
@@ -351,6 +341,20 @@ export function mountTreeView(root:HTMLElement,options:TreeViewOptions):TreeView
     if(destroyed)return
     const node=loader.get(key)
     if(node&&loader.state(node)==='error'){focus(key);void loader.load(node)}
+  }
+  function visibleFocusedKey(active:Element|null):string|undefined{
+    const key=focused
+    if(key===undefined||!active||elements.get(key)!==active)return undefined
+    if(!virtual)return treeElementInViewport(active)?key:undefined
+    const index=indices.get(key)
+    return index!==undefined&&treeRowInViewport(offsets[index]!,offsets[index+1]!,root.scrollTop,root.clientHeight)?key:undefined
+  }
+  function restoreAnchor(key:string,delta:number){
+    const index=indices.get(key)
+    if(index===undefined)return
+    const height=offsets[index+1]!-offsets[index]!
+    // Retain the logical row and within-row offset, including after child insertion.
+    root.scrollTop=offsets[index]!+Math.max(0,delta<height?delta:height-1)
   }
   function revealRow(key:string){
     const index=indices.get(key)

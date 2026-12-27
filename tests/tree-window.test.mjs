@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {treeOffsets,treeIndexAt,treeWindowIndices} from '../dist/index.js'
+import {treeOffsets,treeIndexAt,treeWindowIndices,treeRowInViewport} from '../dist/index.js'
 test('variable row heights preserve exact prefix positions and boundary lookup',()=>{
  const offsets=treeOffsets(['a','b','c'],new Map([['b',80]]),40)
  assert.deepEqual(offsets,[0,40,120,160]);assert.equal(treeIndexAt(offsets,40),1);assert.equal(treeIndexAt(offsets,119.9),1);assert.equal(treeIndexAt(offsets,10000),2)
@@ -11,6 +11,19 @@ test('large windows stay bounded and retain only valid pinned rows',()=>{
  const offsets=treeOffsets(Array.from({length:10000},(_,i)=>String(i)),new Map(),40)
  assert.deepEqual(treeWindowIndices(offsets,2000,80,2,[0,9999,10000,-1,50]),[0,48,49,50,51,52,53,54,9999])
  assert.deepEqual(treeWindowIndices([0],0,100),[])
+})
+
+test('focus visibility requires the fitting row or tall row start, not mere intersection',()=>{
+ assert.equal(treeRowInViewport(48,92,0,240),true)
+ assert.equal(treeRowInViewport(196,240,0,240),true)
+ assert.equal(treeRowInViewport(196,241,0,240),true) // browser CSS-pixel rounding
+ assert.equal(treeRowInViewport(196,242,0,240),false)
+ assert.equal(treeRowInViewport(-2,42,0,240),false)
+ assert.equal(treeRowInViewport(300,344,0,240),false)
+ assert.equal(treeRowInViewport(120,420,120,240),true)
+ assert.equal(treeRowInViewport(80,380,120,240),false)
+ assert.equal(treeRowInViewport(12,12,0,240),false)
+ assert.equal(treeRowInViewport(12,48,0,0),false)
 })
 
 test('variable-height lookup and windowing agree with an independent linear interval oracle',()=>{
