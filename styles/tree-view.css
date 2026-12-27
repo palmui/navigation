@@ -96,6 +96,17 @@
 }
 @media (forced-colors: active) {
   .palm-ui-tree__row[aria-selected="true"] { outline: var(--palm-control-border-width) solid Highlight; outline-offset: -1px; }
+  /* Keep the selection outline and paint a separate keyboard-focus ring.
+     Unlike a shadow, a system-colored border survives forced colors. */
+  .palm-ui-tree__row[aria-selected="true"]:focus-visible { position: relative; }
+  .palm-ui-tree__row[aria-selected="true"]:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: var(--palm-control-border-width);
+    border: var(--palm-control-indicator-width) solid CanvasText;
+    border-radius: inherit;
+    pointer-events: none;
+  }
   .palm-ui-tree__row[aria-disabled="true"] { color: GrayText; }
 }
 
