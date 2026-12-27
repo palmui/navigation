@@ -36,14 +36,17 @@
   padding: 0;
   list-style: none;
 }
-/* The indicator itself is the first child; page and gap cells share the
-   same grid tracks. The small windows contain fewer than seven cells. */
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(2):last-child) { --palm-ui-pagination-cells: 1; }
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(3):last-child) { --palm-ui-pagination-cells: 2; }
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(4):last-child) { --palm-ui-pagination-cells: 3; }
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(5):last-child) { --palm-ui-pagination-cells: 4; }
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(6):last-child) { --palm-ui-pagination-cells: 5; }
-.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(7):last-child) { --palm-ui-pagination-cells: 6; }
+/* The indicator is the first child; page and gap cells share the same grid
+   tracks. Match each existing cell in increasing order so the final match
+   wins. WebKit can retain a stale :has(...:last-child) match when another
+   child is appended; positive existence matches also cover the seventh cell. */
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(2)) { --palm-ui-pagination-cells: 1; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(3)) { --palm-ui-pagination-cells: 2; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(4)) { --palm-ui-pagination-cells: 3; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(5)) { --palm-ui-pagination-cells: 4; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(6)) { --palm-ui-pagination-cells: 5; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(7)) { --palm-ui-pagination-cells: 6; }
+.palm-ui-pagination__pages:has(> .palm-ui-pagination__item:nth-child(8)) { --palm-ui-pagination-cells: 7; }
 .palm-ui-pagination__item { display: flex; min-inline-size: 0; }
 .palm-ui-pagination__page.palm-ui-button {
   inline-size: 100%;

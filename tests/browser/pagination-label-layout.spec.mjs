@@ -158,7 +158,7 @@ for(const dir of ['ltr','rtl']){
         const current=state.destinations.find(d=>d.current)
         for(const edge of ['left','right','top','bottom'])expect(Math.abs(state.indicator[edge]-current.box[edge]),'count '+total+' indicator '+edge).toBeLessThanOrEqual(1.5)
       }
-      for(const total of [1,2,3,4,5,6,7,120,123456]){
+      for(const total of [1,2,3,4,5,6,7,6,7,5,7,120,123456,6,7]){
         await page.evaluate(total=>{window.paginationLayoutAudit.setTotal(total);window.paginationLayoutAudit.setPage(total)},total)
         await assertMarker(total,total)
       }
