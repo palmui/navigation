@@ -1,0 +1,21 @@
+<!doctype html><html lang="en" data-palm-theme="midnight">
+<meta charset="utf-8"><title>TreeView label visibility</title>
+<body class="palm-ui"><script type="module">
+import '@palmui/tokens/palm.css'
+import '@palmui/styles/index.css'
+import '../../styles/tree-view.css'
+import {mountTreeView} from '../../dist/index.js'
+window.mountTreeLabelAudit=({dir,width,font,depth,virtual,selectionMode})=>{
+  document.documentElement.style.fontSize=font+'px';document.body.style.margin='16px'
+  const before=document.createElement('button'),after=document.createElement('button'),host=document.createElement('div'),root=document.createElement('div')
+  before.id='before';before.textContent='Before';after.id='after';after.textContent='After'
+  host.className='palm-ui-tree';host.dir=dir;host.style.width=width+'px';root.id='tree';host.append(root);document.body.append(before,host,after)
+  const expanded=Array.from({length:depth},(_,i)=>'group-'+i)
+  let nodes=[{id:'alpha',label:'Alpha'},{id:'beta',label:'Beta'}]
+  for(let i=depth-1;i>=0;i--)nodes=[{id:expanded[i],label:'G'+(i+1),children:nodes}]
+  const changes=[]
+  const binding=mountTreeView(root,{nodes,expanded,selectionMode,virtual:virtual?{height:240}:undefined,onCheckedChange:keys=>changes.push([...keys]),onSelectedChange:keys=>changes.push([...keys])})
+  window.treeLabelAudit={read:()=>({changes:[...changes],checked:binding.checked,selected:binding.selected}),destroy:()=>binding.destroy()}
+}
+document.body.dataset.ready='true'
+</script></body></html>

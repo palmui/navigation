@@ -32,8 +32,9 @@
 }
 .palm-ui-tree__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--palm-space-2);
+  gap: var(--palm-space-1) min(var(--palm-space-2), 4%);
   min-inline-size: 0;
   min-block-size: var(--palm-ui-tree-row-height, var(--palm-control-height));
   border-radius: var(--palm-radius-control);
@@ -55,7 +56,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--palm-space-6);
+  inline-size: min(var(--palm-space-6), 25%);
+  min-inline-size: min(100%, 16px);
   min-block-size: var(--palm-ui-tree-row-height, var(--palm-control-height));
   color: var(--palm-color-text-secondary);
 }
@@ -79,7 +81,10 @@
   color: var(--palm-color-accent-on);
 }
 .palm-ui-tree__row[aria-disabled="true"] :is(.palm-ui-tree__icon, .palm-ui-tree__expander, .palm-ui-tree__description) { color: inherit; }
-.palm-ui-tree__text { display: grid; flex: 1; min-inline-size: 0; padding-block: var(--palm-space-1); overflow-wrap: anywhere; }
+/* Reserve space for a readable label before fitting the row's controls.
+   When the indented row is too narrow, put the text on the next flex line
+   rather than letting it collapse to zero or overflow the virtual viewport. */
+.palm-ui-tree__text { display: grid; flex: 1 1 min(100%, 5ch); min-inline-size: 0; padding-block: var(--palm-space-1); overflow-wrap: anywhere; }
 .palm-ui-tree__description, .palm-ui-tree__message { color: var(--palm-color-text-secondary); font-size: var(--palm-font-size-sm); }
 .palm-ui-tree__message { display: flex; align-items: center; flex-wrap: wrap; gap: var(--palm-space-2); padding: var(--palm-space-2); }
 .palm-ui-tree__actions { flex: none; }
