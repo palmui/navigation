@@ -148,4 +148,12 @@
 }
 @media (forced-colors: active) {
   .palm-ui-pagination__indicator { border-color: Highlight; }
+  /* The selected button itself must carry the cue: the separate indicator
+     is hidden when arrow-free pages wrap, and can be covered in the grid. */
+  .palm-ui-pagination .palm-ui-pagination__page.palm-ui-button[aria-current='page'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
 }
