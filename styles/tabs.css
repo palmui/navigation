@@ -19,7 +19,7 @@
 .palm-ui-tabs[data-variant="pill"] > .palm-ui-tab { border-radius: var(--palm-tabs-pill-radius); }
 .palm-ui-tabs:is([data-variant="segmented"], [data-variant="segmented-flush"]) > .palm-ui-tab { min-block-size: calc(var(--palm-tabs-height, var(--palm-control-height)) - 2 * (var(--palm-tabs-padding) + var(--palm-tabs-border-width))); border-radius: var(--palm-tabs-segment-radius); }
 .palm-ui-tab:not(:disabled):hover, .palm-ui-tab[aria-selected="true"] { color: var(--palm-tabs-active-foreground); }
-.palm-ui-tab:focus-visible { outline-offset: -3px; }
+.palm-ui-tab:focus-visible { outline: 2px solid var(--palm-color-focus); outline-offset: -3px; }
 .palm-ui-tab:disabled { opacity: .5; cursor: not-allowed; }
 .palm-ui-tabs-size--sm { --palm-tabs-height: var(--palm-control-height-sm); --palm-tabs-font-size: var(--palm-font-size-sm); --palm-tabs-padding-inline: var(--palm-space-3); }
 .palm-ui-tabs-size--lg { --palm-tabs-height: var(--palm-control-height-lg); --palm-tabs-font-size: var(--palm-font-size-base); --palm-tabs-padding-inline: var(--palm-space-5); }
@@ -34,16 +34,15 @@
 @media (prefers-reduced-motion: reduce) { .palm-ui-tabs__indicator { transition: none; } }
 @media (forced-colors: active) {
   .palm-ui-tab { forced-color-adjust: none; color: CanvasText; background: transparent; }
-  .palm-ui-tab[aria-selected="true"] { outline: 1px solid Highlight; outline-offset: -2px; }
+  .palm-ui-tab[aria-selected="true"]:not(:focus-visible) { outline: 1px solid Highlight; outline-offset: -2px; }
   .palm-ui-tab:focus-visible { outline-color: Highlight; }
   .palm-ui-tabs:not([data-variant="underline"]) > .palm-ui-tab[aria-selected="true"] { color: HighlightText; }
+  .palm-ui-tabs:not([data-variant="underline"]) > .palm-ui-tab[aria-selected="true"]:focus-visible { outline-color: HighlightText; }
   .palm-ui-tabs__indicator { forced-color-adjust: none; background: Highlight !important; }
 }
 .palm-ui-tabpanel { padding-block: var(--palm-space-4); color: var(--palm-color-text-secondary); font-size: var(--palm-font-size-md); line-height: var(--palm-font-leading-body); }
 .palm-ui-tabpanel[hidden] { display: none; }
 .palm-ui-tabpanel[data-animating] { overflow-x: clip; }
 .palm-ui-tabs__content { min-inline-size: 0; display: flow-root; }
-
-.palm-ui-tab:focus-visible { outline: 2px solid var(--palm-color-focus); outline-offset: 3px; }
 
 .palm-ui-tabs__indicator[hidden] { display: none; }
