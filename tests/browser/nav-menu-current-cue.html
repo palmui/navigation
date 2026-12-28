@@ -1,0 +1,41 @@
+<!doctype html><html lang="en" data-palm-theme="midnight">
+<meta charset="utf-8"><title>Native NavMenu current cue</title>
+<body class="palm-ui"><script type="module">
+import '@palmui/tokens/palm.css'
+import '@palmui/styles/base.css'
+import '../../styles/nav-menu.css'
+import {mountNavMenu} from '../../dist/menu-binding.js'
+
+window.mountNavCue=({theme,indicator,nested=false,disabled=false})=>{
+  document.documentElement.dataset.palmTheme=theme
+  document.body.style.margin='16px'
+  const before=document.createElement('button'),after=document.createElement('button'),root=document.createElement('nav'),bar=document.createElement('div'),track=document.createElement('ul')
+  before.id='before';before.textContent='Before';after.id='after';after.textContent='After'
+  root.className='palm-ui-nav-menu';root.style.width='640px';root.setAttribute('aria-label','Navigation')
+  bar.className='palm-ui-nav-menu__bar';track.className='palm-ui-nav-menu__list';bar.append(track);root.append(bar)
+  const marker=document.createElement('li');marker.className='palm-ui-nav-menu__indicator';track.append(marker)
+  document.body.append(before,root,after)
+  const entries=['Alpha','Beta','Gamma','Delta','Epsilon'].map((label,i)=>{
+    const row=document.createElement('li'),trigger=document.createElement(nested&&i===0?'button':'a'),destination=document.createElement('div')
+    trigger.className='palm-ui-nav-menu__trigger';trigger.id='nav-'+i;trigger.dataset.navTrigger=String(i)
+    if(nested&&i===0){trigger.disabled=disabled}else trigger.href='#destination-'+i
+    trigger.textContent=label;row.append(trigger);track.append(row)
+    destination.id='destination-'+i;destination.textContent='Destination '+i;document.body.append(destination)
+    if(nested&&i===0){
+      const panel=document.createElement('div'),content=document.createElement('div'),child=document.createElement('a')
+      panel.id='nested-panel';panel.className='palm-ui-nav-popover';content.className='palm-ui-nav-content'
+      child.dataset.navValue='child';child.href='#destination-0';child.textContent='Child'
+      content.append(child);panel.append(content);root.append(panel)
+      return {value:String(i),trigger,panel,content}
+    }
+    return {value:String(i),trigger,href:trigger.getAttribute('href')}
+  })
+  const selections=[],updates=[]
+  const menu=mountNavMenu(root,entries,{value:nested?'child':'0',indicator,track,indicatorElement:marker,
+    onSelect:(value,event)=>selections.push({value,trusted:event.isTrusted,prevented:event.defaultPrevented}),
+    onValueChange:value=>updates.push(value)})
+  window.navCue={set:value=>menu.setValue(value),read:()=>({value:menu.value,selections:[...selections],updates:[...updates]}),destroy:()=>menu.destroy()}
+}
+document.body.dataset.ready='true'
+</script></body></html>
+

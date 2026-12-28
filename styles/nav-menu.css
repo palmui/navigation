@@ -75,7 +75,14 @@
 .palm-ui-nav-mobile-drawer, .palm-ui-dialog.palm-ui-nav-mobile-drawer[data-side] > .palm-ui-dialog__panel { border-radius: 0; }
 @media (pointer: coarse) { .palm-ui-nav-menu__trigger, .palm-ui-nav-entry { min-block-size: var(--palm-control-height); } }
 @media (prefers-reduced-motion: reduce) { .palm-ui-nav-menu *, .palm-ui-nav-popover { transition: none !important; } }
-@media (forced-colors: active) { .palm-ui-nav-menu__indicator { background: Highlight !important; forced-color-adjust: none; } .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__trigger[data-active] { color: HighlightText; background: transparent; forced-color-adjust: none; } .palm-ui-nav-entry:disabled { color: GrayText; } }
+@media (forced-colors: active) {
+  .palm-ui-nav-menu__indicator { background: Highlight !important; forced-color-adjust: none; }
+  .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__trigger[data-active] { color: HighlightText; background: transparent; forced-color-adjust: none; }
+  .palm-ui-nav-menu[data-indicator="underline-reveal"] .palm-ui-nav-menu__trigger::after { background: Highlight; forced-color-adjust: none; }
+  .palm-ui-nav-menu[data-indicator="none"] .palm-ui-nav-menu__trigger:is([aria-current="page"],button[data-active]):not(:disabled,[aria-disabled="true"]) { color: Highlight; background: transparent; forced-color-adjust: none; }
+  .palm-ui-nav-menu[data-indicator="none"] .palm-ui-nav-menu__trigger:is([aria-current="page"],button[data-active]):not(:disabled,[aria-disabled="true"]):focus-visible { outline-color: CanvasText; }
+  .palm-ui-nav-entry:disabled { color: GrayText; }
+}
 
 /* Native bindings may render one panel per trigger. */
 .palm-ui-nav-menu .palm-ui-nav-popover[hidden] { display: none; }
