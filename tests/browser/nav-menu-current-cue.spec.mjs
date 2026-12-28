@@ -48,17 +48,13 @@ async function measure(page,images,rect){
         counts.set(key,(counts.get(key)??0)+1)
       }
       const backing=[...counts].sort((a,b)=>b[1]-a[1])[0][0].split(',').map(Number)
-      let readable=0,max=1,highlightInk=0,linkInk=0
+      let readable=0,max=1
       for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++)if(center(x,y)){
         const ink=rgb(image,x,y),contrast=ratio(ink,backing)
         max=Math.max(max,contrast)
-        if(contrast>=4.5){
-          readable++
-          if(near(ink,swatches.highlight))highlightInk++
-          if(near(ink,swatches.linkText))linkInk++
-        }
+        if(contrast>=4.5)readable++
       }
-      return {backing,readable,max,highlightInk,linkInk}
+      return {backing,readable,max}
     }
     function cue(candidate){
       let changed=0,centerChanged=0,bottomHighlight=0,strong=0,maxDelta=0,max=1
@@ -74,7 +70,8 @@ async function measure(page,images,rect){
           if(x>=left+w*.2&&x<=right-w*.2&&y>=bottom-5&&near(a,swatches.highlight))bottomHighlight++
         }
       }
-      return {changed,centerChanged,bottomHighlight,strong,maxDelta,max,label:label(candidate)}
+      return {changed,centerChanged,bottomHighlight,strong,maxDelta,max,label:label(candidate),
+        matchesSelectionReference:p.selectionReference?same(candidate,p.selectionReference):null}
     }
     function same(a,b){
       return a.width===b.width&&a.height===b.height&&a.data.every((v,i)=>v===b.data[i])
@@ -139,12 +136,31 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
       const rect={left:box.x-clip.x,top:box.y-clip.y,right:box.x+box.width-clip.x,bottom:box.y+box.height-clip.y}
       const capture=async()=> (await page.screenshot({clip,scale:'css',animations:'disabled'})).toString('base64')
       const swatch=(await page.locator('#system-swatches').screenshot({scale:'css'})).toString('base64')
+      const textOnlyForced=forced&&indicator==='none'
+      if(textOnlyForced)await expect(beta).toHaveCSS('color',await page.locator('#system-swatches span').nth(4).evaluate(el=>getComputedStyle(el).backgroundColor))
       const idle=await capture()
       await page.evaluate(()=>window.navCue.set('1'));await current(page,'Beta','1');await align('Beta');await frames(page)
       await expect(before).toBeFocused()
       expect(await beta.evaluate(el=>!el.matches(':hover')&&!el.matches(':focus-visible'))).toBe(true)
       expect(await geometry(page)).toEqual(original)
       const selected=await capture()
+      let selectionReference
+      if(textOnlyForced){
+        const systemHighlight=await page.locator('#system-swatches span').nth(2).evaluate(el=>getComputedStyle(el).backgroundColor)
+        await expect.soft(beta,'selected link computed system foreground').toHaveCSS('color',systemHighlight)
+        // Rasterized glyphs need not contain any fully covered foreground pixels.
+        // Paint a same-position reference using the independently sampled system
+        // color, with the exact same font, subpixel origin and backing. Compare
+        // the original capture before this diagnostic override with that image.
+        const originalStyle=await beta.evaluate(el=>{
+          const original=el.getAttribute('style')
+          el.style.setProperty('color','Highlight','important')
+          el.style.setProperty('forced-color-adjust','none','important')
+          return original
+        })
+        try{await frames(page);selectionReference=await capture()}
+        finally{await beta.evaluate((el,style)=>style===null?el.removeAttribute('style'):el.setAttribute('style',style),originalStyle);await frames(page)}
+      }
       let focused=selected
       if(forced&&indicator==='none'){
         expect(['none','normal']).toContain(await beta.evaluate(el=>getComputedStyle(el,'::after').content))
@@ -185,7 +201,7 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
       await before.focus();await frames(page)
       expect(await geometry(page)).toEqual(original)
       const keyboard=await capture()
-      const result=await measure(page,{swatch,idle,selected,focused,hoverOther,selectedRestored,idleRestored,keyboard},rect)
+      const result=await measure(page,{swatch,idle,selected,focused,hoverOther,selectedRestored,idleRestored,keyboard,...(selectionReference?{selectionReference}:{})},rect)
       expect(result.selectedRestored,'selected crop restored after hover').toBe(true)
       expect(result.idleRestored,'idle crop restored after silent selection').toBe(true)
       expect(result.idle.readable,'actual idle link glyph contrast').toBeGreaterThanOrEqual(10)
@@ -195,7 +211,6 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
         expect(result.swatches.canvasText).toEqual(light?[0,0,0]:[255,255,255])
         expect(result.swatches.highlightText).toEqual(result.swatches.canvas)
         if(indicator==='none'){
-          expect(result.idle.linkInk,'ordinary forced link uses the actual LinkText swatch').toBeGreaterThanOrEqual(8)
           expect(result.focusPixels,'actual separate system focus ring').toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }
       }
@@ -203,10 +218,10 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
         expect.soft(cue.changed,name+' actual current paint '+JSON.stringify(cue)).toBeGreaterThanOrEqual(10)
         expect.soft(cue.label.readable,name+' actual label contrast '+JSON.stringify(cue.label)).toBeGreaterThanOrEqual(10)
         if(forced&&indicator==='none'){
-          // Text-only current cue: independent system selection color in
-          // readable glyphs and a changed label, without inventing a line.
+          // Independently painted reference preserves platform glyph coverage
+          // while requiring the actual label and selected-state distinction.
           expect.soft(cue.centerChanged,name+' changed label pixels '+JSON.stringify(cue)).toBeGreaterThanOrEqual(10)
-          expect.soft(cue.label.highlightInk,name+' actual system selection text '+JSON.stringify(cue.label)).toBeGreaterThanOrEqual(8)
+          expect.soft(cue.matchesSelectionReference,name+' actual system selection paint matches independent reference').toBe(true)
         }else if(forced&&(indicator==='underline-reveal'||indicator==='underline')){
           expect.soft(cue.bottomHighlight,name+' visible system underline '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }else if(forced&&indicator==='pill'){
