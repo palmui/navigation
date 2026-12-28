@@ -57,7 +57,7 @@ async function measure(page,images,rect){
       return {backing,readable,max}
     }
     function cue(candidate){
-      let changed=0,centerChanged=0,bottomHighlight=0,strong=0,maxDelta=0,max=1
+      let changed=0,centerChanged=0,bottomHighlight=0,strong=0,maxDelta=0,max=1,topStrong=0,bottomStrong=0,edgeMax=1
       for(let y=0;y<candidate.height;y++)for(let x=0;x<candidate.width;x++)if(inside(x,y)){
         const a=rgb(candidate,x,y),b=rgb(p.idle,x,y)
         if(equal(a,b))continue
@@ -65,12 +65,18 @@ async function measure(page,images,rect){
         const delta=Math.max(...a.map((v,i)=>Math.abs(v-b[i]))),contrast=ratio(a,b)
         maxDelta=Math.max(maxDelta,delta);max=Math.max(max,contrast)
         if(center(x,y)&&delta>=15)centerChanged++
+        // Compare the horizontal edge strips against the same physical idle
+        // backing, excluding the label and rounded corners.
+        if(x>=left+w*.2&&x<=right-w*.2&&(y<top+4||y>=bottom-5)){
+          edgeMax=Math.max(edgeMax,contrast)
+          if(contrast>=3){if(y<top+4)topStrong++;else bottomStrong++}
+        }
         if(contrast>=3){
           strong++
           if(x>=left+w*.2&&x<=right-w*.2&&y>=bottom-5&&near(a,swatches.highlight))bottomHighlight++
         }
       }
-      return {changed,centerChanged,bottomHighlight,strong,maxDelta,max,label:label(candidate),
+      return {changed,centerChanged,bottomHighlight,strong,maxDelta,max,topStrong,bottomStrong,edgeMax,label:label(candidate),
         matchesSelectionReference:p.selectionReference?same(candidate,p.selectionReference):null}
     }
     function same(a,b){
@@ -174,7 +180,7 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
         await current(page,'Beta','1')
       }
       // Hover must not change the actual current value or fire navigation callbacks.
-      await link(page,'Gamma').hover();await current(page,'Beta','1');await frames(page)
+      await link(page,'Gamma').hover();await current(page,'Beta','1');if(shared)await align('Gamma');await frames(page)
       expect(await beta.evaluate(el=>!el.matches(':hover')&&!el.matches(':focus-visible'))).toBe(true)
       const hoverOther=await capture()
       await page.mouse.move(800,500);await align('Beta');await frames(page)
@@ -226,6 +232,13 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
           expect.soft(cue.bottomHighlight,name+' visible system underline '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }else if(forced&&indicator==='pill'){
           expect.soft(cue.strong,name+' visible system selection surface '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
+        }else if(!forced&&indicator==='pill'){
+          // Stable current/idle visibility, not a requirement to distinguish
+          // every pair of states. Font paint cannot satisfy this edge oracle.
+          expect.soft(cue.topStrong,name+' ordinary pill top edge '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
+          expect.soft(cue.bottomStrong,name+' ordinary pill bottom edge '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
+        }else if(!forced&&(indicator==='underline'||indicator==='underline-reveal')){
+          expect.soft(cue.bottomStrong,name+' ordinary underline cue '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }
       }
       assertCue('silent selection',result.selected)
