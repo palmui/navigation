@@ -83,6 +83,7 @@
 @media (forced-colors: active) {
   .palm-ui-nav-menu__indicator { background: Highlight !important; forced-color-adjust: none; }
   .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__trigger[data-active] { color: HighlightText; background: transparent; forced-color-adjust: none; }
+  .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__trigger[data-active]:focus-visible { outline-color: HighlightText; }
   .palm-ui-nav-menu[data-indicator="underline-reveal"] .palm-ui-nav-menu__trigger::after { background: Highlight; forced-color-adjust: none; }
   .palm-ui-nav-menu[data-indicator="none"] .palm-ui-nav-menu__trigger:is([aria-current="page"],button[data-active]):not(:disabled,[aria-disabled="true"]) { color: Highlight; background: transparent; forced-color-adjust: none; }
   .palm-ui-nav-menu[data-indicator="none"] .palm-ui-nav-menu__trigger:is([aria-current="page"],button[data-active]):not(:disabled,[aria-disabled="true"]):focus-visible { outline-color: CanvasText; }

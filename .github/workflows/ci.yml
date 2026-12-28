@@ -65,7 +65,7 @@ jobs:
       - name: Verify ordinary Tabs label colors and selected cues in WebKit
         run: npx playwright test --browser=webkit --workers=1 tests/browser/tabs-forced-text.spec.mjs tests/browser/tabs-selected-cue.spec.mjs --grep ordinary
       - name: Verify ordinary NavMenu current cue in WebKit
-        run: npx playwright test --browser=webkit --workers=1 tests/browser/nav-menu-current-cue.spec.mjs --grep ordinary
+        run: npx playwright test --browser=webkit --workers=1 tests/browser/nav-menu-current-cue.spec.mjs tests/browser/nav-menu-focus-cue.spec.mjs --grep ordinary
       - name: Verify TreeView focus, load reentrancy and resize delivery in WebKit
         run: |
           npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs
