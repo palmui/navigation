@@ -1,5 +1,5 @@
 import { activeElementInTree, canRestoreFocus } from '@palmui/core'
-import { measureIndicatorRect, revealHorizontalTarget } from './indicator.js'
+import { measureIndicatorRect, revealHorizontalTarget, tabRevealTarget } from './indicator.js'
 import { nextTab, tabStop } from './tabs.js'
 import { createContentMotion } from './content-motion.js'
 
@@ -32,7 +32,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
   function measure(){
     frame=undefined;if(destroyed)return
     const selected=items.find(item=>item.value===value)
-    if(selected)revealHorizontalTarget(viewport,selected.tab)
+    if(selected)revealHorizontalTarget(viewport,tabRevealTarget(tablist,selected.tab))
     if(!indicator)return
     indicator.hidden=!selected
     if(!selected)return

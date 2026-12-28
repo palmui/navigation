@@ -1,8 +1,21 @@
+import { activeElementInTree } from '@palmui/core'
+
 export interface IndicatorRect {
   readonly x: number
   readonly y: number
   readonly width: number
   readonly height: number
+}
+
+/** Keep a surviving focused tab visible without changing selection or focus.
+ * When focus is outside this tablist, reveal the selected tab as usual.
+ */
+export function tabRevealTarget(tablist: HTMLElement, selected: HTMLElement): HTMLElement {
+  const active = activeElementInTree(tablist)
+  if (active?.matches('button[role="tab"]:not(:disabled)') && active.closest('[role="tablist"]') === tablist) {
+    return active as HTMLButtonElement
+  }
+  return selected
 }
 /** Measure an indicator target in the track's local CSS pixel coordinates. */
 export function measureIndicatorRect(track: HTMLElement, target: HTMLElement): IndicatorRect | null {

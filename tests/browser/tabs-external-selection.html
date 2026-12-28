@@ -1,0 +1,26 @@
+<!doctype html><html lang="en" data-palm-theme="midnight">
+<meta charset="utf-8"><title>Tabs external selection focus</title>
+<body class="palm-ui"><script type="module">
+import '@palmui/tokens/palm.css'
+import '@palmui/styles/base.css'
+import '../../styles/tabs.css'
+import {mountTabs} from '../../dist/tabs-binding.js'
+window.mountTabAudit=({dir,width})=>{
+  document.body.style.margin='16px'
+  const before=document.createElement('button'),after=document.createElement('button'),root=document.createElement('div'),scroll=document.createElement('div'),list=document.createElement('div')
+  before.id='before';before.textContent='Before';after.id='after';after.textContent='After'
+  root.dir=dir;root.style.width=width+'px';root.className='tabs-root'
+  scroll.className='palm-ui-tabs-scroll';list.className='palm-ui-tabs';list.dataset.variant='underline'
+  const indicator=document.createElement('span');indicator.className='palm-ui-tabs__indicator';indicator.setAttribute('aria-hidden','true')
+  list.append(indicator);scroll.append(list);root.append(scroll);document.body.append(before,root,after)
+  const entries=['Alpha','Beta','Gamma','Delta','Epsilon'].map((label,i)=>{
+    const tab=document.createElement('button'),panel=document.createElement('div'),action=document.createElement('button')
+    tab.textContent=label;tab.id='tab-'+i;tab.className='palm-ui-tab';tab.dataset.value=String(i)
+    panel.id='panel-'+i;panel.className='palm-ui-tabpanel';action.textContent='Action '+i;panel.append(action)
+    list.append(tab);root.append(panel);return {value:String(i),tab,panel}
+  })
+  const changes=[],binding=mountTabs(root,list,entries,{value:'0',animateContent:false,onChange:value=>changes.push(value)})
+  window.tabAudit={set:value=>binding.setValue(value),state:()=>({value:binding.value,changes:[...changes]}),destroy:()=>binding.destroy()}
+}
+document.body.dataset.ready='true'
+</script></body></html>
