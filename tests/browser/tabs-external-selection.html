@@ -5,12 +5,12 @@ import '@palmui/tokens/palm.css'
 import '@palmui/styles/base.css'
 import '../../styles/tabs.css'
 import {mountTabs} from '../../dist/tabs-binding.js'
-window.mountTabAudit=({dir,width})=>{
+window.mountTabAudit=({dir,width,variant="underline"})=>{
   document.body.style.margin='16px'
   const before=document.createElement('button'),after=document.createElement('button'),root=document.createElement('div'),scroll=document.createElement('div'),list=document.createElement('div')
   before.id='before';before.textContent='Before';after.id='after';after.textContent='After'
   root.dir=dir;root.style.width=width+'px';root.className='tabs-root'
-  scroll.className='palm-ui-tabs-scroll';list.className='palm-ui-tabs';list.dataset.variant='underline'
+  scroll.className='palm-ui-tabs-scroll';list.className='palm-ui-tabs';list.dataset.variant=variant
   const indicator=document.createElement('span');indicator.className='palm-ui-tabs__indicator';indicator.setAttribute('aria-hidden','true')
   list.append(indicator);scroll.append(list);root.append(scroll);document.body.append(before,root,after)
   const entries=['Alpha','Beta','Gamma','Delta','Epsilon'].map((label,i)=>{

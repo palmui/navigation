@@ -62,6 +62,8 @@ jobs:
         run: npx playwright test --browser=webkit --workers=1 tests/browser/tabs-external-selection.spec.mjs tests/browser/tabs-dynamic-focus.spec.mjs
       - name: Verify Tabs focus paint in WebKit
         run: npx playwright test --browser=webkit tests/browser/tabs-focus-paint.spec.mjs --grep ordinary
+      - name: Verify ordinary Tabs label colors in WebKit
+        run: npx playwright test --browser=webkit --workers=1 tests/browser/tabs-forced-text.spec.mjs --grep ordinary
       - name: Verify TreeView focus, load reentrancy and resize delivery in WebKit
         run: |
           npx playwright test --browser=webkit --workers=1 tests/browser/tree-focus-preservation.spec.mjs

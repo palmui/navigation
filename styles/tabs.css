@@ -34,6 +34,7 @@
 @media (prefers-reduced-motion: reduce) { .palm-ui-tabs__indicator { transition: none; } }
 @media (forced-colors: active) {
   .palm-ui-tab { forced-color-adjust: none; color: CanvasText; background: transparent; }
+  .palm-ui-tab:not(:disabled):hover, .palm-ui-tab[aria-selected="true"] { color: CanvasText; }
   .palm-ui-tab[aria-selected="true"]:not(:focus-visible) { outline: 1px solid Highlight; outline-offset: -2px; }
   .palm-ui-tab:focus-visible { outline-color: Highlight; }
   .palm-ui-tabs:not([data-variant="underline"]) > .palm-ui-tab[aria-selected="true"] { color: HighlightText; }
