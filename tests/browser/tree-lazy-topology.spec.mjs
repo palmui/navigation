@@ -60,7 +60,12 @@ for(const dir of ['ltr','rtl'])for(const count of [4,12])test(`TreeView retains 
 })
 for(const dir of ['ltr','rtl'])for(const count of [4,12])for(const branch of [1,45])test(`TreeView retains manual viewport anchor ${dir} children ${count} branch ${branch}`,async({page})=>{
   await mount(page,{dir,width:288,virtual:true,branch});try{
-    await select(page,6);await page.locator('[role=tree]').hover();await page.mouse.wheel(0,480);await frames(page)
+    await select(page,6)
+    // Establish the scrolled-away state independently of platform wheel scaling.
+    // This test checks the lazy topology update, not the browser's wheel delta.
+    await page.locator('[role=tree]').evaluate(tree=>tree.scrollBy({top:480,behavior:'instant'}))
+    await expect.poll(async()=> (await geometry(page)).bottom<=0).toBe(true)
+    await frames(page)
     const before=await geometry(page);expect(before.bottom<=0).toBe(true);expect(before.anchor).toMatch(/^r/)
     await resolve(page,count)
     const after=await geometry(page);expect(after.bottom<=0,'must not steal deliberate scroll').toBe(true)
