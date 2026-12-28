@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-palm-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palm UI Top Menu</title>
+  <script type="module">
+    import '@palmui/tokens/palm.css'
+    import '@palmui/styles/base.css'
+    import '../styles/top-menu.css'
+  </script>
+</head>
+<body class="palm-ui" style="margin: 16px">
+  <header class="palm-ui-top-menu" id="top-menu">
+    <div class="palm-ui-top-menu__bar">
+      <div class="palm-ui-top-menu__lead">
+        <a class="palm-ui-top-menu__brand" href="#home">Palm<span class="palm-ui-top-menu__brand-dot">.</span></a>
+        <button class="palm-ui-top-menu__search" type="button" aria-label="Search navigation" aria-haspopup="dialog" aria-controls="top-search" aria-keyshortcuts="Control+K Meta+K">
+          <svg class="palm-ui-top-menu__icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <span class="palm-ui-top-menu__search-text">Search</span>
+          <kbd class="palm-ui-top-menu__shortcut">Ctrl K</kbd>
+        </button>
+      </div>
+      <nav class="palm-ui-top-menu__actions" aria-label="Desktop navigation">
+        <a class="palm-ui-top-menu__link" href="#home" aria-current="page">Home</a>
+        <details class="palm-ui-top-menu__dropdown">
+          <summary class="palm-ui-top-menu__action">Resources <svg class="palm-ui-top-menu__icon palm-ui-top-menu__chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div class="palm-ui-top-menu__panel">
+            <section class="palm-ui-top-menu__group" aria-labelledby="guides-title">
+              <strong class="palm-ui-top-menu__group-title" id="guides-title">Guides</strong>
+              <a class="palm-ui-top-menu__item" href="#components">Components</a>
+              <a class="palm-ui-top-menu__item" href="#themes">Themes</a>
+            </section>
+          </div>
+        </details>
+        <a class="palm-ui-top-menu__link palm-ui-top-menu__link--accent" href="#about">About</a>
+      </nav>
+      <details class="palm-ui-top-menu__mobile">
+        <summary class="palm-ui-top-menu__action palm-ui-top-menu__icon-button" aria-label="Mobile navigation">
+          <svg class="palm-ui-top-menu__icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </summary>
+        <nav class="palm-ui-top-menu__mobile-panel" aria-label="Mobile links">
+          <div class="palm-ui-top-menu__mobile-group">
+            <a class="palm-ui-top-menu__item" href="#home" aria-current="page">Home</a>
+            <strong class="palm-ui-top-menu__mobile-group-title">Resources</strong>
+            <a class="palm-ui-top-menu__item" href="#components">Components</a>
+            <a class="palm-ui-top-menu__item" href="#themes">Themes</a>
+          </div>
+          <div class="palm-ui-top-menu__mobile-separator" aria-hidden="true"></div>
+          <a class="palm-ui-top-menu__item" href="#about">About</a>
+        </nav>
+      </details>
+    </div>
+    <dialog class="palm-ui-top-menu__search-dialog" id="top-search" aria-label="Search navigation">
+      <div class="palm-ui-top-menu__search-line">
+        <svg class="palm-ui-top-menu__icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <input type="search" aria-label="Search pages" placeholder="Search pages" autofocus>
+        <button class="palm-ui-top-menu__dismiss" type="button">Close</button>
+      </div>
+      <div class="palm-ui-top-menu__search-results"></div>
+      <div class="palm-ui-top-menu__search-footer">Choose a page to navigate.</div>
+    </dialog>
+  </header>
+  <main>
+    <h1 id="home">Palm UI Top Menu</h1>
+    <section id="components"><h2>Components</h2></section>
+    <section id="themes"><h2>Themes</h2></section>
+    <section id="about"><h2>About</h2></section>
+  </main>
+  <script type="module">
+    // Example application code, not a Palm UI JavaScript binding.
+    const root=document.querySelector('#top-menu')
+    const opener=root.querySelector('.palm-ui-top-menu__search')
+    const dialog=root.querySelector('dialog'),input=dialog.querySelector('input')
+    const results=dialog.querySelector('.palm-ui-top-menu__search-results')
+    const entries=[['Home','#home'],['Components','#components'],['Themes','#themes'],['About','#about']]
+    function renderResults(){
+      const query=input.value.trim().toLowerCase()
+      const matches=entries.filter(([label])=>label.toLowerCase().includes(query))
+      results.replaceChildren()
+      for(const [label,href] of matches){
+        const link=document.createElement('a')
+        link.className='palm-ui-top-menu__search-result';link.href=href;link.textContent=label
+        results.append(link)
+      }
+      if(!matches.length){
+        const empty=document.createElement('p')
+        empty.className='palm-ui-top-menu__search-empty';empty.textContent='No matching pages'
+        results.append(empty)
+      }
+    }
+    function syncCurrent(){
+      const current=location.hash||'#home'
+      for(const link of root.querySelectorAll('nav a[href]')){
+        if(link.getAttribute('href')===current)link.setAttribute('aria-current','page')
+        else link.removeAttribute('aria-current')
+      }
+    }
+    function openSearch(){if(!dialog.open){input.value='';renderResults();dialog.showModal()}}
+    opener.addEventListener('click',openSearch)
+    window.addEventListener('keydown',event=>{
+      if(!event.defaultPrevented&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+        event.preventDefault();openSearch()
+      }
+    })
+    input.addEventListener('input',renderResults)
+    // Search inputs may consume Escape to clear their value. In this example
+    // Escape dismisses the modal even while the query is nonempty.
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();dialog.close()}
+    })
+    dialog.querySelector('.palm-ui-top-menu__dismiss').addEventListener('click',()=>dialog.close())
+    results.addEventListener('click',event=>{if(event.target.closest('a[href]'))dialog.close()})
+    dialog.addEventListener('close',()=>opener.focus())
+    root.addEventListener('click',event=>{
+      const link=event.target.closest('details a[href]')
+      if(link)link.closest('details').open=false
+    })
+    window.addEventListener('hashchange',syncCurrent)
+    syncCurrent()
+    document.body.dataset.ready='true'
+  </script>
+</body>
+</html>

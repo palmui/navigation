@@ -35,7 +35,7 @@
 .palm-ui-top-menu__mobile { display: none; position: relative; flex: none; }
 .palm-ui-top-menu__mobile > summary { list-style: none; cursor: pointer; }
 .palm-ui-top-menu__mobile > summary::-webkit-details-marker { display: none; }
-.palm-ui-top-menu__mobile-panel { position: absolute; z-index: 25; top: calc(100% + 11px); right: 0; width: min(322px,calc(100vw - 40px)); max-height: min(70dvh,520px); overflow: auto; padding: 14px; border: 1px solid var(--palm-color-border-default); border-radius: var(--palm-radius-md); background: var(--palm-color-bg-surface); box-shadow: 0 20px 40px rgb(0 0 0 / 25%); }
+.palm-ui-top-menu__mobile-panel { position: absolute; z-index: 25; top: calc(100% + 11px); right: 0; width: min(322px,calc(100vw - 40px),calc(100cqw - 40px)); max-height: min(70dvh,520px); overflow: auto; padding: 14px; border: 1px solid var(--palm-color-border-default); border-radius: var(--palm-radius-md); background: var(--palm-color-bg-surface); box-shadow: 0 20px 40px rgb(0 0 0 / 25%); }
 .palm-ui-top-menu__mobile-group { margin: 0 0 9px; }
 .palm-ui-top-menu__mobile-group-title { display: block; padding: 8px 10px; color: var(--palm-color-text-muted); text-transform: uppercase; font: var(--palm-font-weight-semibold) var(--palm-font-size-xs)/1.4 var(--palm-font-family-sans); }
 .palm-ui-top-menu__mobile .palm-ui-top-menu__item { font-size: var(--palm-font-size-sm); }

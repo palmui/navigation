@@ -55,9 +55,13 @@ Responsive NavMenu switches at a strict fractional border-box breakpoint (width 
 
 If an application synchronously changes selection during a Tabs DOM reaction, the most recent refresh owns tab and panel presentation and focus; superseded selection activations do not emit onChange. Tabs with a `.palm-ui-tabs-scroll` wrapper reveal the active tab when the selected value or viewport size changes, independently of whether an indicator is present. `revealHorizontalTarget` uses physical geometry and a relative horizontal scroll delta for both LTR and RTL, without scrolling ancestors or animating against the user's active layout. Native and framework adapters can share this utility through `@palmui/navigation` or `@palmui/navigation/indicator`.
 
+## Standalone Top Menu
+
+[Top Menu](docs/top-menu.md) is a public CSS-only navigation component with a complete [HTML example](examples/top-menu.html). It uses native links, details disclosures and a consumer-owned search dialog, independently of NavMenu. Import `@palmui/navigation/top-menu.css` with the tokens and base CSS. Run `npm run test:styles:browser` to verify its rendered contract; CI runs both this stylesheet suite and the compiled Navigation suite.
+
 ## Browser coverage
 
-After building the package, run `npm run test:browser:coverage` with Chromium installed. The runner independently discovers the entire configured browser suite and verifies that every discovered test has one passing final attempt with its own coverage attachment. Missing or extra identities, skips, expected failures, missing or reused captures, and failed runs prevent a coverage summary. Failed retry attempts are not merged; the summary records the number of retried tests. The `coverage/browser` artifact contains the discovery and execution manifests and the coverage report. Metrics describe served JavaScript, and V8 ranges are not semantic branch or mutation scores.
+After building the package, run `npm run test:browser:coverage` with Chromium installed. The runner independently discovers the entire configured compiled-JavaScript browser suite (the CSS-only Top Menu suite has its own rendered tests and is not included in V8 JavaScript coverage) and verifies that every discovered test has one passing final attempt with its own coverage attachment. Missing or extra identities, skips, expected failures, missing or reused captures, and failed runs prevent a coverage summary. Failed retry attempts are not merged; the summary records the number of retried tests. The `coverage/browser` artifact contains the discovery and execution manifests and the coverage report. Metrics describe served JavaScript, and V8 ranges are not semantic branch or mutation scores.
 
 ## Component guides
 

@@ -54,6 +54,8 @@ jobs:
         run: npm run test:coverage
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
+      - name: Verify standalone Top Menu in Chromium
+        run: npm run test:styles:browser
       - name: Verify responsive drawer focus and tabs motion in WebKit
         run: npx playwright test --browser=webkit tests/browser/binding.spec.mjs tests/browser/responsive-menu-drawer-focus.spec.mjs --grep 'responsive drawer|native tabs animate actual content'
       - name: Verify Tabs panel associations in WebKit
@@ -64,6 +66,8 @@ jobs:
         run: npx playwright test --browser=webkit tests/browser/tabs-focus-paint.spec.mjs --grep ordinary
       - name: Verify ordinary Tabs label colors and selected cues in WebKit
         run: npx playwright test --browser=webkit --workers=1 tests/browser/tabs-forced-text.spec.mjs tests/browser/tabs-selected-cue.spec.mjs --grep ordinary
+      - name: Verify standalone Top Menu in WebKit
+        run: npm run test:styles:browser -- --browser=webkit --grep-invert "forced-colors|keyboard tab order"
       - name: Verify ordinary NavMenu current cue in WebKit
         run: npx playwright test --browser=webkit --workers=1 tests/browser/nav-menu-current-cue.spec.mjs tests/browser/nav-menu-focus-cue.spec.mjs --grep ordinary
       - name: Verify TreeView focus, load reentrancy and resize delivery in WebKit

@@ -12,6 +12,8 @@
     "dist",
     "src",
     "styles",
+    "docs",
+    "examples",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
@@ -117,6 +119,7 @@
     "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"dist/*.js\" --test-coverage-include=\"dist/**/*.js\" tests/*.test.mjs",
     "prepack": "npm run build",
     "test:browser": "playwright test",
+    "test:styles:browser": "playwright test --config playwright.styles.config.mjs",
     "serve": "vite --host 127.0.0.1 --port 5174 --strictPort",
     "test:browser:coverage": "node scripts/run-browser-coverage.mjs"
   },
