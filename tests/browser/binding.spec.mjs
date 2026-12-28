@@ -328,13 +328,15 @@ test('modified native link clicks preserve navigation and do not select or close
 })
 
 test('native tabs reveal the selected control on resize and selection in LTR and RTL',async({page})=>{
-  const viewport=page.locator('#tab-scroll'),last=page.locator('#tc'),first=page.locator('#ta')
+  const viewport=page.locator('#tab-scroll'),last=page.locator('#tc'),first=page.locator('#ta'),outside=page.locator('#tree-search')
   const visible=async(tab)=>tab.evaluate(el=>{
     const host=el.closest('.palm-ui-tabs-scroll'),a=host.getBoundingClientRect(),r=el.getBoundingClientRect()
     const scale=a.width/host.offsetWidth,left=a.left+host.clientLeft*scale
     return r.left>=left-1.1&&r.right<=left+host.clientWidth*scale+1.1
   })
   for(const direction of ['ltr','rtl']){
+    // Each selection-reveal scenario starts outside the tablist.
+    await outside.focus();await expect(outside).toBeFocused()
     await page.evaluate(dir=>{
       const root=document.getElementById('tabs')
       root.dir=dir;root.style.width='600px'
@@ -352,7 +354,10 @@ test('native tabs reveal the selected control on resize and selection in LTR and
     await expect.poll(()=>viewport.evaluate(el=>Math.abs(el.scrollLeft))).toBeLessThanOrEqual(1)
     await first.focus();await page.keyboard.press('End')
     await expect(last).toBeFocused();await expect.poll(()=>visible(last)).toBe(true)
-    await page.evaluate(()=>tabs.setValue('a'))
+    await page.evaluate(async()=>{tabs.setValue('a');for(let i=0;i<3;i++)await new Promise(r=>requestAnimationFrame(r))})
+    await expect(first).toHaveAttribute('aria-selected','true')
+    await expect(last).toBeFocused();await expect.poll(()=>visible(last)).toBe(true)
+    await outside.focus();await expect(outside).toBeFocused()
   }
   await page.evaluate(()=>{
     tabs.destroy()
