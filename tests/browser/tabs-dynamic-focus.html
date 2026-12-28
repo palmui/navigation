@@ -1,0 +1,35 @@
+<!doctype html><html lang="en" data-palm-theme="midnight">
+<meta charset="utf-8"><title>Native Tabs dynamic focus</title>
+<body class="palm-ui"><script type="module">
+import '@palmui/tokens/palm.css'
+import '@palmui/styles/base.css'
+import '../../styles/tabs.css'
+import {mountTabs} from '../../dist/tabs-binding.js'
+window.mountTabMutationAudit=({dir,width})=>{
+  document.body.style.margin='16px'
+  const before=document.createElement('button'),after=document.createElement('button'),root=document.createElement('div'),scroll=document.createElement('div'),list=document.createElement('div')
+  before.id='before';before.textContent='Before';after.id='after';after.textContent='After'
+  root.dir=dir;root.style.width=width+'px';root.className='tabs-root'
+  scroll.className='palm-ui-tabs-scroll';list.className='palm-ui-tabs';list.dataset.variant='underline'
+  const indicator=document.createElement('span');indicator.className='palm-ui-tabs__indicator';indicator.setAttribute('aria-hidden','true')
+  list.append(indicator);scroll.append(list);root.append(scroll);document.body.append(before,root,after)
+  const entries=['Alpha','Beta','Gamma','Delta','Epsilon'].map((label,i)=>{
+    const tab=document.createElement('button'),panel=document.createElement('div'),action=document.createElement('button')
+    tab.textContent=label;tab.id='tab-'+i;tab.className='palm-ui-tab';tab.dataset.value=String(i)
+    panel.id='panel-'+i;panel.className='palm-ui-tabpanel';action.textContent='Action '+i;panel.append(action)
+    list.append(tab);root.append(panel);return {value:String(i),tab,panel}
+  })
+  const changes=[],binding=mountTabs(root,list,entries,{value:'0',animateContent:false,onChange:value=>changes.push(value)})
+  let handoffs=0
+  function update(reason){
+    if(reason==='all-disabled'){for(const entry of entries)entry.tab.disabled=true;binding.refresh();return}
+    if(reason==='equal'){binding.refresh();return}
+    entries[1].tab.disabled=true
+    if(reason==='handoff'||reason==='handoff-blur'){after.focus();if(document.activeElement===after)handoffs++;if(reason==='handoff-blur')after.blur()}
+    if(reason==='disable-select'||reason==='handoff'||reason==='handoff-blur')binding.setValue('2')
+    else binding.refresh()
+  }
+  window.tabMutationAudit={update,state:()=>({value:binding.value,changes:[...changes]}),handoffs:()=>handoffs,destroy:()=>binding.destroy()}
+}
+document.body.dataset.ready='true'
+</script></body></html>

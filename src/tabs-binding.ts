@@ -22,6 +22,7 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
   if(value!==null&&!values.has(value))throw new RangeError('Unknown tab')
   let destroyed=false,revision=0,presentationRevision=0
   let panelFocus:Element|null=null
+  let disabledFocus:HTMLButtonElement|undefined,focusRevision=0
   let animating:HTMLElement|undefined
   const motion=createContentMotion(root,{onAnimating(active){if(active){animating=items.find(item=>item.value===value)?.panel;animating?.setAttribute('data-animating','')}else{const previous=animating;animating=undefined;previous?.removeAttribute('data-animating')}}})
   const indicator=tablist.querySelector<HTMLElement>('.palm-ui-tabs__indicator')
@@ -56,6 +57,10 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
     const inherited=panelFocus
     const focused=inherited&&canRestoreFocus(root,inherited)?inherited:activeElementInTree(root)
     const focusedPanel=items.find(x=>x.panel.contains(focused))
+    // Some engines blur a disabled button synchronously; others retain it
+    // until the next focus operation. Recover either kind of lost ownership.
+    const lostTab=items.find(x=>x.tab===focused&&x.tab.matches(':disabled'))?.tab??disabledFocus
+    const focusTicket=focusRevision
     // Preserve the original panel focus across a transient hide/reselect,
     // but never override a new application focus owner.
     panelFocus=focusedPanel?focused:null
@@ -92,12 +97,25 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
         }else if(inherited===focused&&activeElementInTree(root)!==focused&&focusedPanel.panel.contains(focused)){
           (focused as HTMLElement|null)?.focus?.({preventScroll:true})
         }
+      }else if(!focusedPanel&&lostTab&&focusRevision===focusTicket&&canRestoreFocus(root,lostTab)){
+        const target=!lostTab.matches(':disabled')?lostTab:items[tabStop(records(),selection??'')]?.tab
+        if(target){target.focus({preventScroll:true});if(current()&&activeElementInTree(root)===target)revealHorizontalTarget(viewport,target)}
+        else{
+          if(!tablist.hasAttribute('tabindex')&&!attribute(tablist,'tabindex','-1'))return
+          if(current()&&focusRevision===focusTicket&&canRestoreFocus(root,lostTab))tablist.focus({preventScroll:true})
+        }
       }
+      if(current())disabledFocus=undefined
     }finally{panelFocus=inherited}
   }
   function setValue(next:string|null){if(destroyed||value===next)return;if(next!==null&&!values.has(next))throw new RangeError('Unknown tab');value=next;const ticket=++revision;refresh();return ticket}
   function activate(item:TabElements){if(destroyed||item.tab.matches(':disabled')||item.value===value)return;const ticket=setValue(item.value);if(!destroyed&&ticket===revision)options.onChange?.(item.value)}
   const cleanup:(()=>void)[]=[]
+  // A new focus owner invalidates the remembered disabled-tab blur, even if
+  // that owner subsequently blurs before the application calls refresh().
+  const clearDisabledFocus=()=>{disabledFocus=undefined;focusRevision++}
+  const focusRoots=new Set([root.ownerDocument,root.getRootNode()])
+  for(const scope of focusRoots){scope.addEventListener('focusin',clearDisabledFocus,true);cleanup.push(()=>scope.removeEventListener('focusin',clearDisabledFocus,true))}
   for(const item of items){
     const click=(event:MouseEvent)=>{if(!event.defaultPrevented)activate(item)}
     function key(event:KeyboardEvent){
@@ -108,8 +126,9 @@ export function mountTabs(root:HTMLElement,tablist:HTMLElement,entries:readonly 
       event.preventDefault();activate(next)
       if(!destroyed&&value===next.value&&!next.tab.matches(':disabled')&&canRestoreFocus(root,focused??undefined))next.tab.focus()
     }
-    item.tab.addEventListener('click',click);item.tab.addEventListener('keydown',key)
-    cleanup.push(()=>{item.tab.removeEventListener('click',click);item.tab.removeEventListener('keydown',key)})
+    const blur=(event:FocusEvent)=>{if(!event.relatedTarget&&item.tab.matches(':disabled'))disabledFocus=item.tab}
+    item.tab.addEventListener('click',click);item.tab.addEventListener('keydown',key);item.tab.addEventListener('focusout',blur)
+    cleanup.push(()=>{item.tab.removeEventListener('click',click);item.tab.removeEventListener('keydown',key);item.tab.removeEventListener('focusout',blur)})
   }
   const observer=view?.ResizeObserver?new view.ResizeObserver(schedule):undefined
   observer?.observe(tablist);if(viewport!==tablist)observer?.observe(viewport);for(const {tab} of items)observer?.observe(tab)
