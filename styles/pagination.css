@@ -53,6 +53,7 @@
   min-inline-size: 0;
   padding-inline: var(--palm-space-1);
   white-space: normal;
+  line-height: normal;
   font-variant-numeric: tabular-nums;
 }
 .palm-ui-pagination__page > span { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; direction: ltr; text-align: center; }
@@ -93,7 +94,7 @@
   margin: 0;
   color: var(--palm-color-text-secondary);
   font-size: var(--palm-font-size-sm);
-  line-height: 1.25;
+  line-height: normal;
   font-variant-numeric: tabular-nums;
   min-inline-size: 0;
   overflow-wrap: anywhere;
@@ -102,7 +103,6 @@
 .palm-ui-pagination__digit {
   display: inline-grid;
   inline-size: 1ch;
-  block-size: 1.25em;
   overflow: hidden;
   text-align: center;
 }

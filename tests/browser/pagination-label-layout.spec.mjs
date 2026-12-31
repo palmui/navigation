@@ -122,6 +122,21 @@ async function comparePaint(page,g){
   expect(equal,'distinct destinations must not have identical rendered pixels: '+targets.map(d=>d.page)).toEqual([])
 }
 
+test('Pagination keeps each rolling digit inside its window with increased line spacing',async({page})=>{
+  await install(page,{dir:'ltr',font:32,total:120,width:288,arrows:false})
+  try{
+    await page.addStyleTag({content:'#pagination .palm-ui-pagination__counter { line-height: 1.5 }'})
+    const digits=page.locator('#pagination [data-pagination-digit]')
+    await expect(digits).toHaveText(['1','1','6'])
+    const visible=await digits.evaluateAll(nodes=>nodes.map(node=>{
+      const box=node.parentElement.getBoundingClientRect()
+      const line=node.getBoundingClientRect()
+      return line.top>=box.top-1&&line.bottom<=box.bottom+1
+    }))
+    expect(visible).toEqual([true,true,true])
+  }finally{await page.evaluate(()=>window.paginationLayoutAudit.destroy())}
+})
+
 for(const scenario of scenarios){
   test('Pagination full destination labels '+JSON.stringify(scenario),async({page})=>{
     const selected=scenario.total-4
