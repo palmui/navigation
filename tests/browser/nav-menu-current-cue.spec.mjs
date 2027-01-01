@@ -149,6 +149,19 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
       await expect(before).toBeFocused()
       expect(await beta.evaluate(el=>!el.matches(':hover')&&!el.matches(':focus-visible'))).toBe(true)
       expect(await geometry(page)).toEqual(original)
+      if(!forced&&indicator==='pill'){
+        const marker=page.locator('.palm-ui-nav-menu__indicator')
+        const fill=await marker.evaluate(el=>{
+          const sample=document.createElement('span')
+          sample.style.background='var(--palm-nav-menu-hover)'
+          el.append(sample)
+          const value=getComputedStyle(sample).backgroundColor
+          sample.remove()
+          return value
+        })
+        await expect(marker).toHaveCSS('outline-style','none')
+        await expect(marker).toHaveCSS('background-color',fill)
+      }
       const selected=await capture()
       let selectionReference
       if(textOnlyForced){
@@ -201,6 +214,10 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
       }
       await expect(beta).toBeFocused()
       expect(await beta.evaluate(el=>el.matches(':focus-visible'))).toBe(true)
+      if(!forced&&indicator==='pill'){
+        await expect(beta).toHaveCSS('outline-style','solid')
+        await expect(beta).toHaveCSS('outline-width','2px')
+      }
       await page.keyboard.press('Enter')
       await expect.poll(()=>page.evaluate(()=>location.hash)).toBe('#destination-1')
       await current(page,'Beta','1',true);await align('Beta')
@@ -233,10 +250,9 @@ for(const theme of themes)for(const indicator of indicators)for(const palette of
         }else if(forced&&indicator==='pill'){
           expect.soft(cue.strong,name+' visible system selection surface '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }else if(!forced&&indicator==='pill'){
-          // Stable current/idle visibility, not a requirement to distinguish
-          // every pair of states. Font paint cannot satisfy this edge oracle.
-          expect.soft(cue.topStrong,name+' ordinary pill top edge '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
-          expect.soft(cue.bottomStrong,name+' ordinary pill bottom edge '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
+          // The historical pill uses the theme hover fill, not a permanent
+          // foreground outline. Actual backing must differ from the idle row.
+          expect.soft(cue.label.backing,name+' ordinary pill backing').not.toEqual(result.idle.backing)
         }else if(!forced&&(indicator==='underline'||indicator==='underline-reveal')){
           expect.soft(cue.bottomStrong,name+' ordinary underline cue '+JSON.stringify(cue)).toBeGreaterThanOrEqual(Math.floor(box.width*.25))
         }

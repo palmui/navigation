@@ -76,7 +76,6 @@
 @media (pointer: coarse) { .palm-ui-nav-menu__trigger, .palm-ui-nav-entry { min-block-size: var(--palm-control-height); } }
 @media (prefers-reduced-motion: reduce) { .palm-ui-nav-menu *, .palm-ui-nav-popover { transition: none !important; } }
 @media (forced-colors: none) {
-  .palm-ui-nav-menu[data-indicator="pill"] .palm-ui-nav-menu__indicator { outline: var(--palm-control-border-width) solid var(--palm-nav-menu-active-foreground); outline-offset: calc(-1 * var(--palm-control-border-width)); }
   .palm-ui-nav-menu[data-indicator="underline"] .palm-ui-nav-menu__indicator,
   .palm-ui-nav-menu[data-indicator="underline-reveal"] .palm-ui-nav-menu__trigger::after { background: color-mix(in srgb, var(--palm-nav-menu-underline) 70%, var(--palm-nav-menu-active-foreground)); }
 }
